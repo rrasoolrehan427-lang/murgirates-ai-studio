@@ -7,6 +7,8 @@ const LINKS = [
   { href: "/", label: "Overview" },
   { href: "/rates", label: "Daily Rates" },
   { href: "/rules", label: "Video Rules" },
+  { href: "/custom", label: "Custom Videos" },
+  { href: "/keywords", label: "Keywords & Platforms" },
   { href: "/queue", label: "Video Queue" },
   { href: "/published", label: "Published Videos" },
   { href: "/logs", label: "Error Logs" },
