@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { createCustomVideo } from "@/app/custom-actions";
 import { Card, Empty, PageTitle, formatDateTime } from "@/components/ui";
-import { getCustomVideos, getKeywords, getPlatforms } from "@/lib/custom";
+import { getCustomVideos, getKeywords, getPlatforms, getPromotions } from "@/lib/custom";
+import { CATEGORIES } from "@/lib/auto-fill";
 import { StatusChip } from "@/components/status-chip";
 import { LANGUAGE_LABEL } from "@/lib/custom-math";
 
@@ -12,11 +13,13 @@ const input =
 
 export default async function CustomVideosPage({ searchParams }: PageProps<"/custom">) {
   const params = await searchParams;
-  const [{ ready, videos }, { keywords }, { platforms }] = await Promise.all([
+  const [{ ready, videos }, { keywords }, { platforms }, { promotions }] = await Promise.all([
     getCustomVideos(),
     getKeywords(),
     getPlatforms(),
+    getPromotions(),
   ]);
+  const activePromos = promotions.filter((p) => p.enabled);
   const enabledPlatforms = platforms.filter((p) => p.enabled);
   const library = keywords.filter((k) => k.enabled);
 
@@ -120,6 +123,33 @@ export default async function CustomVideosPage({ searchParams }: PageProps<"/cus
               </fieldset>
 
               <fieldset className="mt-4">
+                <legend className="mb-1 text-sm font-medium">Category</legend>
+                <select name="category" defaultValue="" className={input}>
+                  <option value="">Choose automatically from the script</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </fieldset>
+
+              <fieldset className="mt-4">
+                <legend className="mb-1 text-sm font-medium">Advertisements to show (end card and description)</legend>
+                {activePromos.length === 0 ? (
+                  <p className="text-sm text-zinc-500">No promotions yet. Add them on the Promotions page.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-x-6 gap-y-1">
+                    {activePromos.map((p) => (
+                      <label key={p.id} className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" name="promo" value={p.id} defaultChecked /> {p.name}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+
+              <fieldset className="mt-4">
                 <legend className="mb-1 text-sm font-medium">Keywords</legend>
                 {(["ur", "en"] as const).map((lang) => {
                   const list = library.filter((k) => k.language === lang);
@@ -145,13 +175,13 @@ export default async function CustomVideosPage({ searchParams }: PageProps<"/cus
                   placeholder="Extra keywords for this video only, separated by commas"
                 />
                 <span className="mt-1 block text-xs text-zinc-500">
-                  Keywords become hashtags. Manage the library on the Keywords page.
+                  Leave them all unticked to let the studio pick keywords automatically. Keywords become hashtags.
                 </span>
               </fieldset>
 
               <div className="mt-4 grid gap-4 md:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1 block text-sm font-medium">Caption (optional)</span>
+                  <span className="mb-1 block text-sm font-medium">Short caption (optional, first line of the description)</span>
                   <input name="caption" maxLength={2000} dir="auto" className={input} />
                 </label>
                 <label className="block">

@@ -14,6 +14,9 @@ export type CustomVideo = {
   target_seconds: number | null;
   script: string | null;
   caption: string | null;
+  category: string | null;
+  description: string | null;
+  promotion_ids: string[];
   status: string;
   review_note: string | null;
   requested_by: string;
@@ -41,7 +44,8 @@ export type Platform = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CUSTOM_COLUMNS = `id::text, title, prompt, mode, language, platforms, keywords,
-  target_seconds, script, caption, status, review_note, requested_by,
+  target_seconds, script, caption, category, description, promotion_ids::text[] as promotion_ids,
+  status, review_note, requested_by,
   created_at::text, updated_at::text, approved_at::text`;
 
 // 42P01 = the table does not exist yet (the SQL has not been run).
@@ -109,4 +113,41 @@ export async function getPlatformMaxSeconds(): Promise<number> {
   );
   const n = Number(rows[0]?.value ?? 90);
   return Number.isFinite(n) && n > 0 ? n : 90;
+}
+
+export type Promotion = {
+  id: string;
+  name: string;
+  kind: "website" | "app" | "page";
+  url: string;
+  tagline_ur: string;
+  tagline_en: string;
+  enabled: boolean;
+  in_video: boolean;
+  in_description: boolean;
+  sort_order: number;
+};
+
+export async function getPromotions(): Promise<{ ready: boolean; promotions: Promotion[] }> {
+  await requireAuth();
+  try {
+    const promotions = await queryStudio<Promotion>(
+      `select id::text, name, kind, url, tagline_ur, tagline_en, enabled, in_video,
+              in_description, sort_order
+       from public.studio_promotions order by enabled desc, sort_order, name`,
+    );
+    return { ready: true, promotions };
+  } catch (error) {
+    if (isMissingTable(error)) return { ready: false, promotions: [] };
+    throw error;
+  }
+}
+
+export async function getPromoCardSeconds(): Promise<number> {
+  await requireAuth();
+  const rows = await queryStudio<{ value: unknown }>(
+    "select value from public.studio_settings where key = 'promo_card_seconds'",
+  );
+  const n = Number(rows[0]?.value ?? 4);
+  return Number.isFinite(n) && n >= 0 ? n : 4;
 }

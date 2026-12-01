@@ -1,9 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { reviewCustomVideo, saveCustomDraft } from "@/app/custom-actions";
+import { autoFillCustomVideo, reviewCustomVideo, saveCustomDraft } from "@/app/custom-actions";
 import { Card, PageTitle, formatDateTime } from "@/components/ui";
 import { StatusChip } from "@/components/status-chip";
-import { getCustomVideo, getPlatformMaxSeconds, getPlatforms } from "@/lib/custom";
+import {
+  getCustomVideo,
+  getPlatformMaxSeconds,
+  getPlatforms,
+  getPromoCardSeconds,
+  getPromotions,
+} from "@/lib/custom";
+import { CATEGORIES, categoryLabel } from "@/lib/auto-fill";
 import { LANGUAGE_LABEL, buildHashtags, containsNumbers } from "@/lib/custom-math";
 
 export const dynamic = "force-dynamic";
@@ -27,17 +34,22 @@ function spokenSeconds(script: string): number {
 export default async function CustomVideoPage({ params, searchParams }: PageProps<"/custom/[id]">) {
   const { id } = await params;
   const query = await searchParams;
-  const [video, { platforms }, platformMax] = await Promise.all([
+  const [video, { platforms }, platformMax, { promotions }, cardSeconds] = await Promise.all([
     getCustomVideo(id),
     getPlatforms(),
     getPlatformMaxSeconds(),
+    getPromotions(),
+    getPromoCardSeconds(),
   ]);
   if (!video) notFound();
 
   const editable = ["requested", "needs_review", "changes_requested", "approved"].includes(video.status);
   const script = video.script ?? "";
   const hasNumbers = containsNumbers(script);
-  const seconds = script ? spokenSeconds(script) : 0;
+  const selectedPromos = promotions.filter((p) => video.promotion_ids.includes(p.id));
+  const cardPromos = selectedPromos.filter((p) => p.enabled && p.in_video);
+  const cardTime = cardPromos.length > 0 ? cardSeconds : 0;
+  const seconds = (script ? spokenSeconds(script) : 0) + cardTime;
   const error = typeof query.error === "string" ? ERRORS[query.error] : null;
   const chosen = platforms.filter((p) => video.platforms.includes(p.platform));
 
@@ -64,6 +76,11 @@ export default async function CustomVideoPage({ params, searchParams }: PageProp
           {video.status === "needs_review"
             ? "Check the script below, then approve it."
             : "The script is not written yet. Write or paste it below, then review."}
+        </p>
+      ) : null}
+      {query.filled ? (
+        <p className="mb-4 rounded-lg bg-emerald-100 px-4 py-2 text-sm text-emerald-900">
+          Category, keywords and description filled in. Please read them before approving.
         </p>
       ) : null}
       {query.saved ? (
@@ -102,9 +119,27 @@ export default async function CustomVideoPage({ params, searchParams }: PageProp
           ) : null}
         </Card>
 
+        {editable ? (
+          <form action={autoFillCustomVideo}>
+            <input type="hidden" name="id" value={video.id} />
+            <Card title="Automatic suggestions">
+              <p className="text-sm text-zinc-600">
+                The studio can pick the category, keywords and description (with your promotion links) from
+                the script. It fills only what is empty, unless you tick the box.
+              </p>
+              <label className="mt-3 flex items-center gap-2 text-sm">
+                <input type="checkbox" name="overwrite" /> Replace what is already filled in
+              </label>
+              <button className="mt-3 rounded-lg border border-emerald-700 bg-white px-5 py-2 font-medium text-emerald-800 hover:bg-emerald-50">
+                Auto-fill category, keywords and description
+              </button>
+            </Card>
+          </form>
+        ) : null}
+
         <form action={saveCustomDraft}>
           <input type="hidden" name="id" value={video.id} />
-          <Card title="Script, caption and keywords">
+          <Card title="Script, category, description and keywords">
             <label className="block">
               <span className="mb-1 block text-sm font-medium">
                 Script (the words that will be spoken and shown)
@@ -121,7 +156,7 @@ export default async function CustomVideoPage({ params, searchParams }: PageProp
             </label>
             {script ? (
               <p className="mt-1 text-xs text-zinc-500">
-                About {seconds} seconds when spoken (rough estimate).
+                About {seconds} seconds in total (rough estimate{cardTime ? `, including a ${cardTime} second advertisement end card` : ""}).
                 {chosen.some((p) => p.platform === "facebook") && seconds > platformMax
                   ? ` This is longer than the ${platformMax} second limit set on Video Rules, so it will be split into parts.`
                   : ""}
@@ -136,7 +171,7 @@ export default async function CustomVideoPage({ params, searchParams }: PageProp
             ) : null}
 
             <label className="mt-4 block">
-              <span className="mb-1 block text-sm font-medium">Caption</span>
+              <span className="mb-1 block text-sm font-medium">Short caption (first line of the description)</span>
               <input
                 name="caption"
                 maxLength={2000}
@@ -146,6 +181,59 @@ export default async function CustomVideoPage({ params, searchParams }: PageProp
                 className={input}
               />
             </label>
+            <label className="mt-4 block">
+              <span className="mb-1 block text-sm font-medium">
+                Category (now: {categoryLabel(video.category)})
+              </span>
+              <select name="category" defaultValue={video.category ?? ""} disabled={!editable} className={input}>
+                <option value="">Not chosen</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mt-4 block">
+              <span className="mb-1 block text-sm font-medium">
+                Description (the text under the video, with links)
+              </span>
+              <textarea
+                name="description"
+                rows={6}
+                maxLength={4000}
+                dir="auto"
+                defaultValue={video.description ?? ""}
+                disabled={!editable}
+                className={input}
+              />
+            </label>
+            <fieldset className="mt-4" disabled={!editable}>
+              <legend className="mb-1 text-sm font-medium">Advertisements on this video</legend>
+              {promotions.filter((p) => p.enabled || video.promotion_ids.includes(p.id)).length === 0 ? (
+                <p className="text-sm text-zinc-500">No promotions yet. Add them on the Promotions page.</p>
+              ) : (
+                <div className="flex flex-wrap gap-x-6 gap-y-1">
+                  {promotions
+                    .filter((p) => p.enabled || video.promotion_ids.includes(p.id))
+                    .map((p) => (
+                      <label key={p.id} className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          name="promo"
+                          value={p.id}
+                          defaultChecked={video.promotion_ids.includes(p.id)}
+                        />
+                        {p.name}
+                      </label>
+                    ))}
+                </div>
+              )}
+              <p className="mt-1 text-xs text-zinc-500">
+                Ticked promotions appear on the end card. Their links go into the description when you
+                use Auto-fill or edit the description yourself.
+              </p>
+            </fieldset>
             <label className="mt-4 block">
               <span className="mb-1 block text-sm font-medium">
                 Keywords (separate with commas, most important first)
@@ -167,6 +255,13 @@ export default async function CustomVideoPage({ params, searchParams }: PageProp
         </form>
 
         <Card title="How the post will look">
+          {cardPromos.length > 0 ? (
+            <p className="mb-3 text-sm text-zinc-600">
+              End card ({cardSeconds} s): {cardPromos.map((p) => p.name).join(", ")}
+            </p>
+          ) : (
+            <p className="mb-3 text-sm text-zinc-500">No advertisement end card on this video.</p>
+          )}
           {chosen.length === 0 ? (
             <p className="text-sm text-zinc-600">No platform selected.</p>
           ) : (
@@ -181,7 +276,7 @@ export default async function CustomVideoPage({ params, searchParams }: PageProp
                     </span>
                   </div>
                   <p className="mt-1 whitespace-pre-wrap rounded bg-zinc-50 px-3 py-2 text-sm" dir="auto">
-                    {[video.caption, tags.join(" ")].filter(Boolean).join("\n\n") || "(empty)"}
+                    {[video.description || video.caption, tags.join(" ")].filter(Boolean).join("\n\n") || "(empty)"}
                   </p>
                 </div>
               );
