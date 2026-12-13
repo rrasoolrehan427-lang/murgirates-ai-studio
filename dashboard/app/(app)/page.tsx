@@ -2,11 +2,12 @@ import Link from "next/link";
 import { pauseAutomation } from "@/app/actions";
 import { Badge, Card, Empty, PageTitle, Stat, formatDateTime } from "@/components/ui";
 import { getOverview, getSettings } from "@/lib/data";
+import { countPendingProposals } from "@/lib/insights";
 
 export const dynamic = "force-dynamic";
 
 export default async function OverviewPage() {
-  const [overview, settings] = await Promise.all([getOverview(), getSettings()]);
+  const [overview, settings, pendingApprovals] = await Promise.all([getOverview(), getSettings(), countPendingProposals()]);
   const totalRates = overview.ratesToday.reduce((sum, r) => sum + r.n, 0);
 
   return (
@@ -23,6 +24,12 @@ export default async function OverviewPage() {
           tone={overview.failed > 0 ? "bad" : "default"}
         />
       </div>
+
+      {pendingApprovals > 0 ? (
+        <Link href="/proposals" className="mt-4 block rounded-lg bg-amber-100 px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-200">
+          {pendingApprovals} change(s) waiting for your approval
+        </Link>
+      ) : null}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <Card title="Production status">
