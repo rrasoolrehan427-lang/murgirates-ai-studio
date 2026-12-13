@@ -1,26 +1,39 @@
-"""Makes three Urdu voice samples of the test script with Microsoft's free neural voices (edge-tts).
-Runs on GitHub (see .github/workflows/voice-test.yml) and puts the MP3 files in voice/out/."""
+"""Makes the voice files with Microsoft's free Asad voice (edge-tts). Runs on GitHub.
+
+Makes three things in voice/out/:
+  urdu-full.mp3      the whole Urdu test script, to listen to
+  punjabi-full.mp3   the same lines in Punjabi (written in Urdu letters), to listen to
+  lines/urdu-N.mp3   every Urdu line on its own, used to build the video
+"""
 import asyncio
 import pathlib
 
 import edge_tts
 
 HERE = pathlib.Path(__file__).parent
-TEXT = (HERE / "test_script.txt").read_text(encoding="utf-8").strip()
 OUT = HERE / "out"
-OUT.mkdir(exist_ok=True)
+LINES = OUT / "lines"
+LINES.mkdir(parents=True, exist_ok=True)
+VOICE = "ur-PK-AsadNeural"
 
-SAMPLES = [
-    ("1-asad-male.mp3", "ur-PK-AsadNeural", "+0%"),
-    ("2-asad-male-slower.mp3", "ur-PK-AsadNeural", "-12%"),
-    ("3-uzma-female.mp3", "ur-PK-UzmaNeural", "+0%"),
-]
+
+def read_lines(name: str) -> list[str]:
+    text = (HERE / name).read_text(encoding="utf-8")
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+async def save(text: str, path: pathlib.Path) -> None:
+    await edge_tts.Communicate(text, VOICE).save(str(path))
+    print("made", path, path.stat().st_size, "bytes")
 
 
 async def main() -> None:
-    for name, voice, rate in SAMPLES:
-        await edge_tts.Communicate(TEXT, voice, rate=rate).save(str(OUT / name))
-        print("made", name, (OUT / name).stat().st_size, "bytes")
+    urdu = read_lines("test_script.txt")
+    punjabi = read_lines("punjabi_script.txt")
+    await save(" ".join(urdu), OUT / "urdu-full.mp3")
+    await save(" ".join(punjabi), OUT / "punjabi-full.mp3")
+    for i, line in enumerate(urdu, 1):
+        await save(line, LINES / f"urdu-{i}.mp3")
 
 
 asyncio.run(main())
