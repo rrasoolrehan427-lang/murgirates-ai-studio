@@ -1,0 +1,23 @@
+name: Voice test
+
+on:
+  push:
+    paths:
+      - "voice/**"
+      - ".github/workflows/voice-test.yml"
+  workflow_dispatch:
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install edge-tts
+      - run: python voice/make_voice_test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-samples
+          path: voice/out/*.mp3
