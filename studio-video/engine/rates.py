@@ -15,8 +15,14 @@ SAMPLE = [Rate("Rawalpindi", 345, "kg"), Rate("Lahore", 342, "kg"), Rate("Karach
           Rate("Multan", 338, "kg"), Rate("Peshawar", 348, "kg"), Rate("Faisalabad", 340, "kg")]
 
 
-def fetch(category: str, limit: int):
-    """Returns (rates, date_str, is_sample)."""
+# Cities left out of the last fetch() because they have no Urdu spelling yet.
+SKIPPED: list[str] = []
+
+
+def fetch(category: str, limit: int, can_speak=None):
+    """Returns (rates, date_str, is_sample). When can_speak is given, a city it rejects is
+    left out (and noted in SKIPPED) instead of being read out in English letters."""
+    SKIPPED.clear()
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
         return SAMPLE[:limit], "sample", True
@@ -31,8 +37,8 @@ def fetch(category: str, limit: int):
                from public.studio_rates where cat = %s and date = %s
                group by city, value, unit
                order by best_rank, city
-               limit %s""",
-            (category, day, limit * 3),
+               limit 400""",
+            (category, day),
         )
         rows = cur.fetchall()
     seen, rates = set(), []
@@ -41,9 +47,12 @@ def fetch(category: str, limit: int):
         if key in seen:
             continue
         seen.add(key)
-        rates.append(Rate(city.strip().title(), int(round(float(value))), unit or "kg"))
-        if len(rates) >= limit:
-            break
+        if can_speak is not None and not can_speak(city):
+            SKIPPED.append(city.strip())
+            continue
+        if len(rates) < limit:
+            rates.append(Rate(city.strip().title(), int(round(float(value))), unit or "kg"))
     if not rates:
-        raise SystemExit(f"no usable rates for '{category}' on {day}")
+        why = f" (no Urdu spelling yet for: {', '.join(SKIPPED)})" if SKIPPED else ""
+        raise SystemExit(f"no usable rates for '{category}' on {day}{why}")
     return rates, str(day), False
