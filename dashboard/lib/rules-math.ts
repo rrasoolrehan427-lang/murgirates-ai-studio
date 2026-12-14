@@ -26,9 +26,10 @@ export function estimateLength(
   rule: RuleNumbers,
   count: number,
   platformMax: number,
+  extraFixedSeconds = 0, // for example the seconds a guest introduction adds
 ): LengthEstimate {
   const limit = effectiveLimit(rule.maxSeconds, platformMax);
-  const fixed = rule.introSeconds + rule.outroSeconds;
+  const fixed = rule.introSeconds + rule.outroSeconds + extraFixedSeconds;
   const room = limit - fixed; // seconds left for rates inside one video
   let perRate = rule.secondsPerRate;
 

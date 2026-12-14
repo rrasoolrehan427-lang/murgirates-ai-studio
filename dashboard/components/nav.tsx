@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/custom", label: "Custom Videos" },
   { href: "/keywords", label: "Keywords & Platforms" },
   { href: "/promotions", label: "Promotions" },
+  { href: "/guests", label: "Guest People" },
   { href: "/insights", label: "Insights" },
   { href: "/proposals", label: "Approvals" },
   { href: "/queue", label: "Video Queue" },

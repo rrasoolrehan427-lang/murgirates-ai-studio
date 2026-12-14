@@ -3,7 +3,6 @@ import { Card, PageTitle } from "@/components/ui";
 import { getCategoryRules, type RuleView } from "@/lib/rules";
 import { estimateLength, formatSeconds } from "@/lib/rules-math";
 import { getGuestSecondsByCategory } from "@/lib/guests";
-import { getPlatforms } from "@/lib/custom";
 
 export const dynamic = "force-dynamic";
 
@@ -196,12 +195,10 @@ function CategoryCard({ view, platformMax, guestSeconds }: { view: RuleView; pla
 
 export default async function RulesPage({ searchParams }: PageProps<"/rules">) {
   const params = await searchParams;
-  const [{ tableReady, platformMax, views }, guestSeconds, { platforms }] = await Promise.all([
+  const [{ tableReady, platformMax, views }, guestSeconds] = await Promise.all([
     getCategoryRules(),
     getGuestSecondsByCategory(),
-    getPlatforms(),
   ]);
-  const enabledPlatforms = platforms.filter((p) => p.enabled);
   const saved = typeof params.saved === "string" ? params.saved : null;
   const error = typeof params.error === "string" ? params.error : null;
 
@@ -260,16 +257,6 @@ export default async function RulesPage({ searchParams }: PageProps<"/rules">) {
               Save limit
             </button>
           </div>
-          {enabledPlatforms.length > 0 ? (
-            <p className="mt-3 text-sm text-zinc-600">
-              Your platforms and their own limits:{" "}
-              {enabledPlatforms
-                .map((p) => `${p.label}: ${p.max_seconds ? `${p.max_seconds} s` : "no limit"}`)
-                .join(" · ")}
-              . A long list that does not fit a short platform fits a no-limit platform like
-              YouTube long videos.
-            </p>
-          ) : null}
         </Card>
       </form>
 
