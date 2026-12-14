@@ -22,8 +22,8 @@ def read_lines(name: str) -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
-async def save(text: str, path: pathlib.Path) -> None:
-    await edge_tts.Communicate(text, VOICE).save(str(path))
+async def save(text: str, path: pathlib.Path, rate: str = "-8%") -> None:
+    await edge_tts.Communicate(text, VOICE, rate=rate).save(str(path))
     print("made", path, path.stat().st_size, "bytes")
 
 
@@ -31,9 +31,20 @@ async def main() -> None:
     urdu = read_lines("test_script.txt")
     punjabi = read_lines("punjabi_script.txt")
     await save(" ".join(urdu), OUT / "urdu-full.mp3")
+    await save(" ".join(urdu), OUT / "urdu-slow.mp3", rate="-16%")
     await save(" ".join(punjabi), OUT / "punjabi-full.mp3")
     for i, line in enumerate(urdu, 1):
         await save(line, LINES / f"urdu-{i}.mp3")
+    guest = read_lines("guest_script.txt")
+    guest_dir = OUT / "guest"
+    guest_dir.mkdir(exist_ok=True)
+    for i, line in enumerate(guest, 1):
+        await save(line, guest_dir / f"guest-{i}.mp3")
+    farm = read_lines("farm_script.txt")
+    farm_dir = OUT / "farm"
+    farm_dir.mkdir(exist_ok=True)
+    for i, line in enumerate(farm, 1):
+        await save(line, farm_dir / f"farm-{i}.mp3")
 
 
 asyncio.run(main())
