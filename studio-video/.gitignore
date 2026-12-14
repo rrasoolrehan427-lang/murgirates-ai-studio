@@ -1,0 +1,4 @@
+work/
+cache/puppet_chicken.npy
+__pycache__/
+*.pyc

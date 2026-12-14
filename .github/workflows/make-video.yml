@@ -1,0 +1,46 @@
+name: Make video
+
+on:
+  workflow_dispatch:
+    inputs:
+      category:
+        description: "Which rates video to make"
+        type: choice
+        options: [farm, mandi, city, egg, supply]
+        default: farm
+      cities:
+        description: "How many cities to speak"
+        default: "6"
+
+permissions:
+  contents: write
+
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg
+          pip install -q -r studio-video/requirements.txt
+      - name: Make the video
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python studio-video/run.py --category "${{ inputs.category }}" --cities "${{ inputs.cities }}"
+      - name: Save the video for download
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ inputs.category }}
+          path: studio-video/videos/*.mp4
+      - name: Keep the video and the voice cache in the repository
+        run: |
+          git config user.name "video-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add studio-video/videos studio-video/cache/voice
+          git commit -m "Video: ${{ inputs.category }} [skip ci]" || echo "nothing new"
+          git push

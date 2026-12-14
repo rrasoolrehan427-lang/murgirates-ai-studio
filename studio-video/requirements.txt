@@ -1,0 +1,6 @@
+numpy
+opencv-python-headless
+pillow
+edge-tts
+psycopg[binary]
+espeakng-loader
