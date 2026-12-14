@@ -305,7 +305,7 @@ export async function savePlatform(formData: FormData) {
   const platform = String(formData.get("platform") ?? "");
   const max = Number(formData.get("max_hashtags"));
   if (
-    !["facebook", "instagram", "youtube"].includes(platform) ||
+    !["facebook", "instagram", "youtube", "youtube_shorts", "tiktok", "x"].includes(platform) ||
     !Number.isInteger(max) ||
     max < 0 ||
     max > 30

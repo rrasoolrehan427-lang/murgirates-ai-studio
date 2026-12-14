@@ -114,9 +114,10 @@ export default async function CustomVideosPage({ searchParams }: PageProps<"/cus
                         defaultChecked={p.platform === "facebook"}
                       />
                       {p.label}
-                      {!p.posting_ready ? (
-                        <span className="text-xs text-zinc-500">(posting not built yet)</span>
-                      ) : null}
+                      <span className="text-xs text-zinc-500">
+                        {p.max_seconds ? `(up to ${p.max_seconds} s)` : "(no time limit)"}
+                        {!p.posting_ready ? " (posting not built yet)" : ""}
+                      </span>
                     </label>
                   ))}
                 </div>

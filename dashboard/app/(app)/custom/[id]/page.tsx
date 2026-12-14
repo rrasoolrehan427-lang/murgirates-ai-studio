@@ -157,9 +157,17 @@ export default async function CustomVideoPage({ params, searchParams }: PageProp
             {script ? (
               <p className="mt-1 text-xs text-zinc-500">
                 About {seconds} seconds in total (rough estimate{cardTime ? `, including a ${cardTime} second advertisement end card` : ""}).
-                {chosen.some((p) => p.platform === "facebook") && seconds > platformMax
-                  ? ` This is longer than the ${platformMax} second limit set on Video Rules, so it will be split into parts.`
-                  : ""}
+                {(() => {
+                  const tooLong = chosen.filter((p) => {
+                    const limit = p.max_seconds ?? (p.platform === "facebook" ? platformMax : null);
+                    return limit !== null && seconds > limit;
+                  });
+                  return tooLong.length > 0
+                    ? ` This is longer than the limit of ${tooLong
+                        .map((p) => `${p.label} (${p.max_seconds ?? platformMax} s)`)
+                        .join(", ")}, so it will be split into parts there.`
+                    : "";
+                })()}
                 {video.target_seconds ? ` You asked for about ${video.target_seconds} seconds.` : ""}
               </p>
             ) : null}

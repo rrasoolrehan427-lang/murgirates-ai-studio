@@ -2,6 +2,8 @@ import { savePlatformLimit, saveCategoryRule } from "@/app/rules-actions";
 import { Card, PageTitle } from "@/components/ui";
 import { getCategoryRules, type RuleView } from "@/lib/rules";
 import { estimateLength, formatSeconds } from "@/lib/rules-math";
+import { getGuestSecondsByCategory } from "@/lib/guests";
+import { getPlatforms } from "@/lib/custom";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +28,7 @@ function Field({
   );
 }
 
-function CategoryCard({ view, platformMax }: { view: RuleView; platformMax: number }) {
+function CategoryCard({ view, platformMax, guestSeconds }: { view: RuleView; platformMax: number; guestSeconds: number }) {
   const { rule, stats, today, saved } = view;
   const numbers = {
     introSeconds: rule.introSeconds,
@@ -35,9 +37,9 @@ function CategoryCard({ view, platformMax }: { view: RuleView; platformMax: numb
     maxSeconds: rule.maxSeconds,
     overMaxAction: rule.overMaxAction,
   };
-  const atMin = estimateLength(numbers, rule.minRates, platformMax);
-  const atAvg = estimateLength(numbers, rule.expectedAvg, platformMax);
-  const atMost = stats ? estimateLength(numbers, stats.most, platformMax) : null;
+  const atMin = estimateLength(numbers, rule.minRates, platformMax, guestSeconds);
+  const atAvg = estimateLength(numbers, rule.expectedAvg, platformMax, guestSeconds);
+  const atMost = stats ? estimateLength(numbers, stats.most, platformMax, guestSeconds) : null;
 
   const describe = (e: ReturnType<typeof estimateLength>) =>
     e.parts > 1
@@ -172,6 +174,11 @@ function CategoryCard({ view, platformMax }: { view: RuleView; platformMax: numb
             {rule.expectedAvg}): {describe(atAvg)}
             {atMost && stats ? ` · At the 30-day most (${stats.most}): ${describe(atMost)}` : ""}
           </div>
+          {guestSeconds > 0 ? (
+            <div className="mt-1 text-zinc-600">
+              Includes {guestSeconds} seconds for introducing a guest person.
+            </div>
+          ) : null}
           {warnings.map((w) => (
             <div key={w} className="mt-2 rounded bg-amber-50 px-2 py-1 text-amber-900">
               {w}
@@ -189,7 +196,12 @@ function CategoryCard({ view, platformMax }: { view: RuleView; platformMax: numb
 
 export default async function RulesPage({ searchParams }: PageProps<"/rules">) {
   const params = await searchParams;
-  const { tableReady, platformMax, views } = await getCategoryRules();
+  const [{ tableReady, platformMax, views }, guestSeconds, { platforms }] = await Promise.all([
+    getCategoryRules(),
+    getGuestSecondsByCategory(),
+    getPlatforms(),
+  ]);
+  const enabledPlatforms = platforms.filter((p) => p.enabled);
   const saved = typeof params.saved === "string" ? params.saved : null;
   const error = typeof params.error === "string" ? params.error : null;
 
@@ -248,6 +260,16 @@ export default async function RulesPage({ searchParams }: PageProps<"/rules">) {
               Save limit
             </button>
           </div>
+          {enabledPlatforms.length > 0 ? (
+            <p className="mt-3 text-sm text-zinc-600">
+              Your platforms and their own limits:{" "}
+              {enabledPlatforms
+                .map((p) => `${p.label}: ${p.max_seconds ? `${p.max_seconds} s` : "no limit"}`)
+                .join(" · ")}
+              . A long list that does not fit a short platform fits a no-limit platform like
+              YouTube long videos.
+            </p>
+          ) : null}
         </Card>
       </form>
 
@@ -270,7 +292,7 @@ export default async function RulesPage({ searchParams }: PageProps<"/rules">) {
 
       <div className="space-y-6">
         {views.map((view) => (
-          <CategoryCard key={view.rule.cat} view={view} platformMax={platformMax} />
+          <CategoryCard key={view.rule.cat} view={view} platformMax={platformMax} guestSeconds={guestSeconds[view.rule.cat] ?? 0} />
         ))}
       </div>
     </>

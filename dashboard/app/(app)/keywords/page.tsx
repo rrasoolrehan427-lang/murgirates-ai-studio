@@ -94,6 +94,9 @@ export default async function KeywordsPage({ searchParams }: PageProps<"/keyword
                     <div className="text-xs font-normal text-zinc-500">
                       {p.posting_ready ? "posting works" : "posting not built yet"}
                     </div>
+                    <div className="text-xs font-normal text-zinc-500">
+                      {p.max_seconds ? `videos up to ${p.max_seconds} s` : "no time limit"}
+                    </div>
                   </div>
                   <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" name="enabled" defaultChecked={p.enabled} /> Use this platform

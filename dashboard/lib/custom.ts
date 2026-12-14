@@ -39,6 +39,7 @@ export type Platform = {
   enabled: boolean;
   max_hashtags: number;
   posting_ready: boolean;
+  max_seconds: number | null; // empty = no limit (long YouTube videos)
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,7 +58,7 @@ export async function getPlatforms(): Promise<{ ready: boolean; platforms: Platf
   await requireAuth();
   try {
     const platforms = await queryStudio<Platform>(
-      `select platform, label, enabled, max_hashtags, posting_ready
+      `select platform, label, enabled, max_hashtags, posting_ready, max_seconds
        from public.studio_platforms order by platform = 'facebook' desc, platform`,
     );
     return { ready: true, platforms };
