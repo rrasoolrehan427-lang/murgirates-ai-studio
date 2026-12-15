@@ -19,14 +19,23 @@ SAMPLE = [Rate("Rawalpindi", 345, "kg"), Rate("Lahore", 342, "kg"), Rate("Karach
 
 # Cities left out of the last fetch() because they have no Urdu spelling yet.
 SKIPPED: list[str] = []
+# How many of today's rates passed all checks in the last fetch(), even beyond the limit.
+USABLE_TOTAL = 0
 
 
 def fetch(category: str, limit: int, can_speak=None):
     """Returns (rates, date_str, is_sample). When can_speak is given, a city it rejects is
-    left out (and noted in SKIPPED) instead of being read out in English letters."""
+    left out (and noted in SKIPPED) instead of being read out in English letters.
+    A limit of 0 means no limit (every usable rate). After a call, USABLE_TOTAL says how
+    many of today's rates passed all checks, even those beyond the limit."""
+    global USABLE_TOTAL
     SKIPPED.clear()
+    USABLE_TOTAL = 0
+    if limit <= 0:
+        limit = 10 ** 9
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
+        USABLE_TOTAL = min(len(SAMPLE), limit)
         return SAMPLE[:limit], "sample", True
     import psycopg
     with psycopg.connect(url, connect_timeout=20) as conn, conn.cursor() as cur:
@@ -52,6 +61,7 @@ def fetch(category: str, limit: int, can_speak=None):
         if can_speak is not None and not can_speak(city):
             SKIPPED.append(city.strip())
             continue
+        USABLE_TOTAL += 1
         if len(rates) < limit:
             nm = city.strip()
             if not is_urdu(nm):

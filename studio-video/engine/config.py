@@ -15,6 +15,8 @@ CATEGORY = {
 }
 
 OUTRO_UR = "مکمل فہرست مرغی ریٹس ڈاٹ پی کے پر دیکھیں۔"
+# Spoken instead when the video shows only part of today's list.
+OUTRO_MORE_UR = "باقی شہروں کے ریٹس مکمل ویڈیو میں ہیں۔ پوری فہرست مرغی ریٹس ڈاٹ پی کے پر دیکھیں۔"
 
 URDU_RE = re.compile(r"[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]")
 

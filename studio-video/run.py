@@ -20,7 +20,27 @@ p.add_argument("--cities", type=int, default=6)
 p.add_argument("--out", default="")
 p.add_argument("--require-today", action="store_true",
                help="for scheduled runs: only build when the rates are from today (Pakistan date); otherwise skip quietly")
+p.add_argument("--min-rates", type=int, default=0,
+               help="skip quietly unless at least this many of today's rates pass all checks")
+p.add_argument("--tag", default="", help="word added to the video's file name, e.g. reel or full")
+p.add_argument("--skip-if-done", action="store_true",
+               help="skip quietly when this video's report already exists (an earlier attempt made it)")
 args = p.parse_args()
+
+
+def _today_pk():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("Asia/Karachi")).strftime("%Y-%m-%d")
+
+
+suffix = f"-{args.tag}" if args.tag else ""
+if args.skip_if_done:
+    done_report = args.out and os.path.splitext(args.out)[0] + ".report.txt" \
+        or f"videos/{args.category}-{_today_pk()}{suffix}.report.txt"
+    if os.path.exists(done_report):
+        print(f"skip: {done_report} already exists - an earlier attempt made today's video")
+        sys.exit(0)
 
 engine_name = os.environ.get("VOICE_ENGINE", "edge")
 checker = names.Checker()
@@ -33,13 +53,12 @@ except SystemExit as e:
         sys.exit(0)
     raise
 checker.save()
-if args.require_today and not sample:
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
-    today_pk = datetime.now(ZoneInfo("Asia/Karachi")).strftime("%Y-%m-%d")
-    if str(day) != today_pk:
-        print(f"skip: newest '{args.category}' rates are dated {day}, not today ({today_pk}) - no video made")
-        sys.exit(0)
+if args.require_today and not sample and str(day) != _today_pk():
+    print(f"skip: newest '{args.category}' rates are dated {day}, not today ({_today_pk()}) - no video made")
+    sys.exit(0)
+if args.min_rates and rates.USABLE_TOTAL < args.min_rates:
+    print(f"skip: only {rates.USABLE_TOTAL} usable rates so far (waiting for {args.min_rates}) - no video made")
+    sys.exit(0)
 unreadable = [s for s in rates.SKIPPED if s not in checker.unverified]
 print(f"rates: {args.category} {day} ({'SAMPLE' if sample else 'verified'}):", ", ".join(f"{r.city} {r.value}" for r in rs))
 if unreadable:
@@ -48,11 +67,14 @@ if checker.unverified:
     print(f"NOTE: left out, not confirmed as real places ({len(checker.unverified)}): " + ", ".join(checker.unverified))
 if checker.map_trouble:
     print("NOTE: the map service could not be reached for some names; they will be tried again next run")
-lines, entries = script_gen.build(args.category, rs)
+truncated = rates.USABLE_TOTAL > len(rs)
+lines, entries = script_gen.build(args.category, rs, truncated=truncated)
+if truncated:
+    print(f"note: {len(rs)} of {rates.USABLE_TOTAL} usable rates in this video; the outro points to the full video")
 work = "work"
 timed, duration, wav = voice.assemble(lines, work, engine_name)
 print(f"voice: {duration:.1f}s in {len(timed)} lines ({engine_name})")
-out = args.out or f"videos/{args.category}-{day}.mp4"
+out = args.out or f"videos/{args.category}-{day}{suffix}.mp4"
 os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
 render.render(args.category, CATEGORY[args.category], timed, duration, entries, wav, out, work, sample, day)
 ok = checks.verify(out, wav, len(lines))
@@ -72,6 +94,8 @@ with open(os.path.splitext(out)[0] + ".report.txt", "w", encoding="utf-8") as f:
     f.write("rates: SAMPLE numbers (not real)\n" if sample else f"rates: verified, dated {day}\n")
     f.write(f"made: {stamp}\n")
     f.write(f"in the video ({len(rs)}): " + ", ".join(f"{r.city} {r.value}" for r in rs) + "\n")
+    if truncated:
+        f.write(f"this video carries {len(rs)} of {rates.USABLE_TOTAL} usable rates today; the outro points to the full video\n")
     f.write(f"left out, not readable as Urdu ({len(unreadable)}): " + (", ".join(unreadable) or "none") + "\n")
     f.write(f"left out, not confirmed as real places ({len(checker.unverified)}): " + (", ".join(checker.unverified) or "none") + "\n")
     if checker.map_trouble:

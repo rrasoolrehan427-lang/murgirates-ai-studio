@@ -1,9 +1,13 @@
 name: Daily videos
 
+# The farm evening has three attempts: the first one that finds enough rates makes the
+# videos, and the later attempts see the report and stay quiet.
 on:
   schedule:
-    - cron: "12 16 * * *"   # 9:12 pm Pakistan time - farm rates video
-    - cron: "7 8 * * *"     # 1:07 pm Pakistan time - mandi rates video
+    - cron: "12 15 * * *"   # 8:12 pm Pakistan time - farm, first try
+    - cron: "12 16 * * *"   # 9:12 pm Pakistan time - farm, second try
+    - cron: "12 17 * * *"   # 10:12 pm Pakistan time - farm, last try
+    - cron: "7 8 * * *"     # 1:07 pm Pakistan time - mandi
   workflow_dispatch:
     inputs:
       category:
@@ -11,6 +15,13 @@ on:
         type: choice
         options: [farm, mandi]
         default: farm
+
+# Easy to change: how many of today's rates must be in before a video is made,
+# and how many cities the short reel speaks.
+env:
+  FARM_MIN: "50"
+  MANDI_MIN: "3"
+  REEL_CITIES: "25"
 
 permissions:
   contents: write
@@ -38,22 +49,34 @@ jobs:
           else
             CAT=mandi
           fi
-          if [ "$CAT" = "farm" ]; then N=25; else N=12; fi
           echo "cat=$CAT" >> "$GITHUB_OUTPUT"
-          echo "n=$N" >> "$GITHUB_OUTPUT"
           echo "day=$(TZ=Asia/Karachi date +%F)" >> "$GITHUB_OUTPUT"
-      - name: Make the video
+      - name: "Farm: the short reel and the full video"
+        if: steps.pick.outputs.cat == 'farm'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python studio-video/run.py --category "${{ steps.pick.outputs.cat }}" --cities "${{ steps.pick.outputs.n }}" --require-today
-      - name: Save the video for download
+        run: |
+          python studio-video/run.py --category farm --cities "$REEL_CITIES" --tag reel \
+            --require-today --min-rates "$FARM_MIN" --skip-if-done
+          python studio-video/run.py --category farm --cities 0 --tag full \
+            --require-today --min-rates "$FARM_MIN" --skip-if-done
+      - name: "Mandi: the full video"
+        if: steps.pick.outputs.cat == 'mandi'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python studio-video/run.py --category mandi --cities 0 --tag full \
+            --require-today --min-rates "$MANDI_MIN" --skip-if-done
+      - name: Save the videos for download
         uses: actions/upload-artifact@v4
         with:
           name: daily-${{ steps.pick.outputs.cat }}-${{ steps.pick.outputs.day }}
-          path: studio-video/videos/${{ steps.pick.outputs.cat }}-${{ steps.pick.outputs.day }}.mp4
+          path: |
+            studio-video/videos/*-${{ steps.pick.outputs.day }}-reel.mp4
+            studio-video/videos/*-${{ steps.pick.outputs.day }}-full.mp4
           retention-days: 14
           if-no-files-found: ignore
-      - name: Keep the report, the name answers and the voice cache in the repository
+      - name: Keep the reports, the name answers and the voice cache in the repository
         run: |
           git config user.name "video-bot"
           git config user.email "actions@users.noreply.github.com"
