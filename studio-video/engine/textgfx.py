@@ -3,7 +3,10 @@ import numpy as np
 import cv2
 from PIL import Image, ImageDraw, ImageFont
 
+from .config import is_urdu
+
 FONT_PATH = "assets/fonts/FredokaOne-Regular.ttf"
+URDU_FONT_PATH = "assets/fonts/NotoNastaliqUrdu-Bold.ttf"
 AMBER = (77, 193, 255)      # BGR
 AMBER_GLOW = (20, 140, 255)
 GREEN = (138, 255, 125)
@@ -13,12 +16,16 @@ CREAM_GLOW = (20, 160, 255)
 
 
 def _text_rgba(text, size, bgr):
-    font = ImageFont.truetype(FONT_PATH, size)
+    urdu = is_urdu(text)
+    font = ImageFont.truetype(URDU_FONT_PATH if urdu else FONT_PATH, size)
+    kw = dict(direction="rtl", language="ur") if urdu else {}
     pad = size
-    box = font.getbbox(text)
+    probe = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
+    box = probe.textbbox((0, 0), text, font=font, **kw)
     w, h = box[2] - box[0] + 2 * pad, box[3] - box[1] + 2 * pad
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ImageDraw.Draw(img).text((pad - box[0], pad - box[1]), text, font=font, fill=(bgr[2], bgr[1], bgr[0], 255))
+    ImageDraw.Draw(img).text((pad - box[0], pad - box[1]), text, font=font,
+                             fill=(bgr[2], bgr[1], bgr[0], 255), **kw)
     a = np.array(img)
     return cv2.cvtColor(a, cv2.COLOR_RGBA2BGRA), pad
 
@@ -55,6 +62,8 @@ def hstack_rgba(parts, gap):
 def entry_image(entry):
     if entry["kind"] == "title":
         return glow_text(entry["text"], 72, CREAM, CREAM_GLOW)
-    name = glow_text(entry["name"], 76, AMBER, AMBER_GLOW)
+    urdu = is_urdu(entry["name"])
+    name = glow_text(entry["name"], 62 if urdu else 76, AMBER, AMBER_GLOW)
     value = glow_text(entry["value"], 76, GREEN, GREEN_GLOW)
-    return hstack_rgba([name, value], 34)
+    # Urdu reads right to left, so the name goes on the right side.
+    return hstack_rgba([value, name] if urdu else [name, value], 34)

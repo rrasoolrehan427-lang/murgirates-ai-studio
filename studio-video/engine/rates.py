@@ -3,6 +3,8 @@
 import os
 from dataclasses import dataclass
 
+from .config import is_urdu
+
 
 @dataclass
 class Rate:
@@ -51,7 +53,10 @@ def fetch(category: str, limit: int, can_speak=None):
             SKIPPED.append(city.strip())
             continue
         if len(rates) < limit:
-            rates.append(Rate(city.strip().title(), int(round(float(value))), unit or "kg"))
+            nm = city.strip()
+            if not is_urdu(nm):
+                nm = nm.title()
+            rates.append(Rate(nm, int(round(float(value))), unit or "kg"))
     if not rates:
         why = f" (no Urdu spelling yet for: {', '.join(SKIPPED)})" if SKIPPED else ""
         raise SystemExit(f"no usable rates for '{category}' on {day}{why}")

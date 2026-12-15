@@ -16,6 +16,14 @@ CATEGORY = {
 
 OUTRO_UR = "مکمل فہرست مرغی ریٹس ڈاٹ پی کے پر دیکھیں۔"
 
+URDU_RE = re.compile(r"[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]")
+
+
+def is_urdu(text: str) -> bool:
+    """True when the text is written in Urdu (Arabic) letters."""
+    return bool(URDU_RE.search(text))
+
+
 def city_key(name: str) -> str:
     """One plain form of a city name for matching: lower case, letters and digits only,
     single spaces. 'D.G. Khan' and 'd g khan' both become 'd g khan'."""

@@ -118,11 +118,14 @@ def render(category, cat_cfg, timed, duration, entries, voice_wav, out_path, wor
     badge = cv2.resize(badge, (250, int(badge.shape[0] * 250 / badge.shape[1])), interpolation=cv2.INTER_AREA)
     _over(base[700:700 + badge.shape[0], 46:46 + badge.shape[1]], badge)
     imgs = []
+    maxh = int(s * 250)   # the board's inner height; Urdu letters can be tall
     for en in entries:
         img = entry_image(en)
         maxw = IN_X1 - IN_X0 - 60
         if img.shape[1] > maxw:
             img = cv2.resize(img, (maxw, int(img.shape[0] * maxw / img.shape[1])), interpolation=cv2.INTER_AREA)
+        if img.shape[0] > maxh:
+            img = cv2.resize(img, (int(img.shape[1] * maxh / img.shape[0]), maxh), interpolation=cv2.INTER_AREA)
         imgs.append(img)
     TK_T = [l["start"] for l in timed]
     if sample:
