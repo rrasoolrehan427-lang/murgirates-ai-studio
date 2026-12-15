@@ -18,13 +18,28 @@ p = argparse.ArgumentParser()
 p.add_argument("--category", default="farm", choices=sorted(CATEGORY))
 p.add_argument("--cities", type=int, default=6)
 p.add_argument("--out", default="")
+p.add_argument("--require-today", action="store_true",
+               help="for scheduled runs: only build when the rates are from today (Pakistan date); otherwise skip quietly")
 args = p.parse_args()
 
 engine_name = os.environ.get("VOICE_ENGINE", "edge")
 checker = names.Checker()
-rs, day, sample = rates.fetch(args.category, args.cities,
-                              can_speak=lambda c: script_gen.can_speak(c) and checker.ok(c))
+try:
+    rs, day, sample = rates.fetch(args.category, args.cities,
+                                  can_speak=lambda c: script_gen.can_speak(c) and checker.ok(c))
+except SystemExit as e:
+    if args.require_today:
+        print(f"skip: {e}")
+        sys.exit(0)
+    raise
 checker.save()
+if args.require_today and not sample:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    today_pk = datetime.now(ZoneInfo("Asia/Karachi")).strftime("%Y-%m-%d")
+    if str(day) != today_pk:
+        print(f"skip: newest '{args.category}' rates are dated {day}, not today ({today_pk}) - no video made")
+        sys.exit(0)
 unreadable = [s for s in rates.SKIPPED if s not in checker.unverified]
 print(f"rates: {args.category} {day} ({'SAMPLE' if sample else 'verified'}):", ", ".join(f"{r.city} {r.value}" for r in rs))
 if unreadable:
