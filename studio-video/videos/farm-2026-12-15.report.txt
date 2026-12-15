@@ -1,0 +1,8 @@
+MurgiRates video report
+video: videos/farm-2026-12-15.mp4
+category: farm
+rates: verified, dated 2026-12-15
+made: 2026-12-15 23:46 (Pakistan time)
+in the video (6): اٹک 340, بدین 355, بھکر 335, بہاولپور 325, بورے والا / وہاڑی 320, بونیر سوات 370
+left out, no Urdu spelling yet (1): Kri
+checks: passed
