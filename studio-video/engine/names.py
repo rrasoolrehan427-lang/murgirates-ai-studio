@@ -58,11 +58,17 @@ class Checker:
             time.sleep(wait)
         q = urllib.parse.urlencode({"q": part, "countrycodes": "pk", "format": "jsonv2", "limit": "3"})
         req = urllib.request.Request(MAP_URL + "?" + q, headers={"User-Agent": USER_AGENT})
-        self._last_ask = time.time()
-        try:
-            with urllib.request.urlopen(req, timeout=20) as r:
-                found = bool(json.load(r))
-        except Exception:
+        found = None
+        for attempt in (1, 2):                      # one polite retry on a hiccup
+            self._last_ask = time.time()
+            try:
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    found = bool(json.load(r))
+                break
+            except Exception:
+                if attempt == 1:
+                    time.sleep(3)
+        if found is None:
             self.map_trouble = True
             return None
         self.cache[key] = {"found": found, "checked": time.strftime("%Y-%m-%d"), "asked": part.strip()}

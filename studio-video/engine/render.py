@@ -42,6 +42,42 @@ def _pill(text, size, fg, bg):
     return cv2.cvtColor(np.array(img), cv2.COLOR_RGBA2BGRA)
 
 
+def _verified_banner(date_str, width=1044):
+    """A low one-row strip under the chicken's feet, built from the user's banner design:
+    [tick + Verified Rates] [calendar + the rate date] [from MurgiRate.pk]."""
+    from PIL import Image, ImageDraw, ImageFont
+    img = _rgba("assets/boards/verified.png")
+    rib = img[0:272, 130:1470].copy()                 # the red Verified Rates ribbon band
+    bar = img[306:535, 103:1497].copy()               # the blue date bar
+    b, g, r = bar[..., 0].astype(int), bar[..., 1].astype(int), bar[..., 2].astype(int)
+    red = (r > 135) & (g < 85) & (b < 85)             # ribbon fringes caught in the crop
+    cal = np.zeros(red.shape, bool)
+    cal[:, 40:280] = True                             # but the calendar icon keeps its red
+    bar[..., 3][red & ~cal] = 0
+    bar = bar[:, np.r_[0:470, 790:bar.shape[1]]]      # shorten the plain blue middle
+    pill = img[533:710, 146:1452].copy()              # the yellow MurgiRate.pk pill
+
+    pil = Image.fromarray(cv2.cvtColor(bar, cv2.COLOR_BGRA2RGBA))
+    d = ImageDraw.Draw(pil)
+    font = ImageFont.truetype("assets/fonts/FredokaOne-Regular.ttf", 112)
+    x0, x1 = 300, bar.shape[1] - 70
+    w = d.textlength(date_str, font=font)
+    d.text((x0 + (x1 - x0 - w) / 2, 112), date_str, font=font, fill=(255, 214, 40, 255),
+           anchor="lm", stroke_width=5, stroke_fill=(10, 16, 70, 255))
+    bar = cv2.cvtColor(np.array(pil), cv2.COLOR_RGBA2BGRA)
+
+    pieces, gap = [rib, bar, pill], 26
+    hh = max(p.shape[0] for p in pieces)
+    ww = sum(p.shape[1] for p in pieces) + gap * 2
+    strip = np.zeros((hh, ww, 4), np.uint8)
+    x = 0
+    for p in pieces:
+        y = (hh - p.shape[0]) // 2
+        strip[y:y + p.shape[0], x:x + p.shape[1]] = p
+        x += p.shape[1] + gap
+    return cv2.resize(strip, (width, int(hh * width / ww)), interpolation=cv2.INTER_AREA)
+
+
 def render(category, cat_cfg, timed, duration, entries, voice_wav, out_path, work, sample, date_str):
     N = int(math.ceil(duration * FPS))
     # ----- voice-driven movement -----
@@ -131,9 +167,11 @@ def render(category, cat_cfg, timed, duration, entries, voice_wav, out_path, wor
     if sample:
         tag = _pill("SAMPLE RATES - TEST VIDEO", 32, (255, 255, 255), (30, 38, 215))
         foot = _pill("sample numbers for testing - not today's real rates", 24, (235, 235, 235), (8, 18, 30))
+        banner = None
     else:
         tag = None
-        foot = _pill(f"verified rates - {date_str} - murgirate.pk", 24, (235, 235, 235), (8, 18, 30))
+        foot = None
+        banner = _verified_banner(date_str)
 
     def frame_at(f):
         t = f / FPS
@@ -173,7 +211,10 @@ def render(category, cat_cfg, timed, duration, entries, voice_wav, out_path, wor
         cv2.add(cv2.multiply(dst, cv2.merge([255 - a2] * 3), scale=1 / 255.0), col, dst=dst)
         if tag is not None:
             _over(frame[20:20 + tag.shape[0], (W - tag.shape[1]) // 2:(W + tag.shape[1]) // 2], tag)
-        _over(frame[H - 26 - foot.shape[0]:H - 26, (W - foot.shape[1]) // 2:(W + foot.shape[1]) // 2], foot)
+        if foot is not None:
+            _over(frame[H - 26 - foot.shape[0]:H - 26, (W - foot.shape[1]) // 2:(W + foot.shape[1]) // 2], foot)
+        if banner is not None:
+            _over(frame[H - 20 - banner.shape[0]:H - 20, (W - banner.shape[1]) // 2:(W + banner.shape[1]) // 2], banner)
         return frame
 
     raw_path = os.path.join(work, "raw.mp4")
