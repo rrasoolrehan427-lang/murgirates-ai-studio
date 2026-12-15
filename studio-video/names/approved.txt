@@ -1,0 +1,9 @@
+# Approved place names for MurgiRates videos.
+# The chicken may always speak a name written here, exactly as your rates list spells it.
+# One name per line. Lines starting with # are notes and are ignored.
+# To add a name: open this file on GitHub, press the pencil (edit) button,
+# add the name on a new line, press "Commit changes".
+بدین
+بونیر سوات
+مول شریف (سوات)
+بورے والا / وہاڑی

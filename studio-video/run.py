@@ -11,7 +11,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
-from engine import rates, script_gen, voice, render, checks
+from engine import names, rates, script_gen, voice, render, checks
 from engine.config import CATEGORY
 
 p = argparse.ArgumentParser()
@@ -21,10 +21,18 @@ p.add_argument("--out", default="")
 args = p.parse_args()
 
 engine_name = os.environ.get("VOICE_ENGINE", "edge")
-rs, day, sample = rates.fetch(args.category, args.cities, can_speak=script_gen.can_speak)
+checker = names.Checker()
+rs, day, sample = rates.fetch(args.category, args.cities,
+                              can_speak=lambda c: script_gen.can_speak(c) and checker.ok(c))
+checker.save()
+unreadable = [s for s in rates.SKIPPED if s not in checker.unverified]
 print(f"rates: {args.category} {day} ({'SAMPLE' if sample else 'verified'}):", ", ".join(f"{r.city} {r.value}" for r in rs))
-if rates.SKIPPED:
-    print(f"NOTE: left out, no Urdu spelling yet ({len(rates.SKIPPED)}): " + ", ".join(rates.SKIPPED))
+if unreadable:
+    print(f"NOTE: left out, not readable as Urdu ({len(unreadable)}): " + ", ".join(unreadable))
+if checker.unverified:
+    print(f"NOTE: left out, not confirmed as real places ({len(checker.unverified)}): " + ", ".join(checker.unverified))
+if checker.map_trouble:
+    print("NOTE: the map service could not be reached for some names; they will be tried again next run")
 lines, entries = script_gen.build(args.category, rs)
 work = "work"
 timed, duration, wav = voice.assemble(lines, work, engine_name)
@@ -49,6 +57,11 @@ with open(os.path.splitext(out)[0] + ".report.txt", "w", encoding="utf-8") as f:
     f.write("rates: SAMPLE numbers (not real)\n" if sample else f"rates: verified, dated {day}\n")
     f.write(f"made: {stamp}\n")
     f.write(f"in the video ({len(rs)}): " + ", ".join(f"{r.city} {r.value}" for r in rs) + "\n")
-    f.write(f"left out, no Urdu spelling yet ({len(rates.SKIPPED)}): " + (", ".join(rates.SKIPPED) or "none") + "\n")
+    f.write(f"left out, not readable as Urdu ({len(unreadable)}): " + (", ".join(unreadable) or "none") + "\n")
+    f.write(f"left out, not confirmed as real places ({len(checker.unverified)}): " + (", ".join(checker.unverified) or "none") + "\n")
+    if checker.map_trouble:
+        f.write("note: the map service could not be reached for some names; they will be tried again next run\n")
+    if checker.unverified:
+        f.write("to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line\n")
     f.write("checks: " + ("passed" if ok else "FAILED") + "\n")
 sys.exit(0 if ok else 1)

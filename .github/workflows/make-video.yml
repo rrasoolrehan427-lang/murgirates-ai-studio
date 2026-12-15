@@ -41,6 +41,6 @@ jobs:
         run: |
           git config user.name "video-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add studio-video/videos studio-video/cache/voice
+          git add studio-video/videos studio-video/cache/voice studio-video/names
           git commit -m "Video: ${{ inputs.category }} [skip ci]" || echo "nothing new"
           git push
