@@ -30,6 +30,13 @@ TITLE = {
     "egg": ("آج انڈوں کا ریٹ، فی درجن", "Egg rates per dozen"),
     "supply": ("آج کے سپلائی ریٹ", "Supply rates"),
 }
+# Extra lines under the title for some categories (the voice stays short).
+NOTE = {
+    "meat": ["دکان کا ریٹ منڈی سے تھوڑا زیادہ ہوتا ہے، کیونکہ اس میں مزدوری، صفائی اور گاڑی کا کرایہ شامل ہوتا ہے۔ "
+             "یہ فرق تھوڑا ہی ہونا چاہیے، دُگنا نہیں۔",
+             "Shop rates are a little above the mandi rate because of labour, cleaning and transport - "
+             "the difference should be small, never double."],
+}
 TAGS = {
     "farm": "#FarmRate", "mandi": "#MandiRate", "meat": "#ChickenRate",
     "live": "#LiveChickenRate", "egg": "#EggRate", "supply": "#PoultrySupply",
@@ -76,6 +83,8 @@ def caption(video):
     lines = [f"{ur} - {day}" if day else ur,
              f"{en} {day}".strip(),
              "",
+             *[n for n in NOTE.get(cat, [])],
+             *([""] if cat in NOTE else []),
              "پوری فہرست اور ہر شہر کا ریٹ: murgirate.pk",
              "Full list for every city: murgirate.pk",
              "",

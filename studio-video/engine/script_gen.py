@@ -1,5 +1,5 @@
 """Turns the rates into the spoken lines and the board entries."""
-from .config import CATEGORY, CITY_UR, OUTRO_MORE_UR, OUTRO_UR, city_key, is_urdu
+from .config import CATEGORY, CITY_UR, INTRO_SPEED, OUTRO_MORE_UR, OUTRO_UR, city_key, is_urdu
 from .urdu_numbers import urdu_number
 
 MAX_PER_GROUP = 4   # at most this many cities in one spoken line / board entry
@@ -40,7 +40,7 @@ def build(category: str, rates, truncated=False):
     cat = CATEGORY[category]
     unit = cat.get("unit_ur", "")
     tail = f" روپے {unit}۔" if unit else " روپے۔"
-    lines = [dict(name="intro", row=None, text=cat["intro_ur"])]
+    lines = [dict(name="intro", row=None, text=cat["intro_ur"], speed=INTRO_SPEED)]
     entries = [dict(kind="title", text=f"★ {cat['label']} ★")]
     if cat.get("group"):
         for i, (value, rs, more) in enumerate(_groups(rates), 1):

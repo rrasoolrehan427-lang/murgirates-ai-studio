@@ -61,10 +61,11 @@ def line_audio(text, engine):
     return path
 
 
-def _load_fast_wav(mp3_path, work):
-    out = os.path.join(work, hashlib.sha1(mp3_path.encode()).hexdigest()[:12] + ".wav")
+def _load_fast_wav(mp3_path, work, speed=None):
+    speed = speed or VOICE_SPEED
+    out = os.path.join(work, hashlib.sha1(f"{mp3_path}|{speed}".encode()).hexdigest()[:12] + ".wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3_path,
-                    "-af", f"atempo={VOICE_SPEED}", "-ac", "1", "-ar", str(SR), out], check=True)
+                    "-af", f"atempo={speed}", "-ac", "1", "-ar", str(SR), out], check=True)
     w = wave.open(out)
     y = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
     return y
@@ -76,7 +77,7 @@ def assemble(lines, work, engine="edge"):
     os.makedirs(work, exist_ok=True)
     pieces, timed, t = [np.zeros(int(LEAD * SR), np.float32)], [], LEAD
     for i, line in enumerate(lines):
-        y = _load_fast_wav(line_audio(line["text"], engine), work)
+        y = _load_fast_wav(line_audio(line["text"], engine), work, line.get("speed"))
         k = SR // 100
         e = np.array([np.abs(y[j * k:(j + 1) * k]).max() for j in range(len(y) // k)])
         nz = np.where(e > 0.0015)[0]

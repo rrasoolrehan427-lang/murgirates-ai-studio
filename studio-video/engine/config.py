@@ -2,25 +2,25 @@
 import re
 
 CATEGORY = {
+    # Intros are kept very short (people scroll fast) and are spoken a little faster
+    # than the rates (INTRO_SPEED). Explanations belong in the caption, not the voice.
     "farm": dict(label="FARM RATES", badge="farm", background="farm",
-                 intro_ur="السلام علیکم دوستو! آج کے فارم ریٹ سنیے۔"),
+                 intro_ur="آج کا فارم ریٹ!"),
     "mandi": dict(label="MANDI RATES", badge="mandi", background="mandi",
-                  intro_ur="السلام علیکم دوستو! آج کے منڈی ریٹ سنیے۔"),
+                  intro_ur="آج کا منڈی ریٹ!"),
     # City videos: what ordinary buyers pay at the chicken shop. Cities with the same
     # rate are spoken together (group=True), and every rate says its unit.
     "meat": dict(label="CHICKEN SHOP RATES - 1 KG", badge="city", background="city",
                  unit_ur="فی کلو", group=True,
-                 intro_ur="السلام علیکم دوستو! یہ آج چکن شاپ پر مرغی کے گوشت کا ریٹ ہے، ایک کلو کا۔ "
-                          "دکان کا ریٹ منڈی کے ریٹ سے تھوڑا زیادہ ہوتا ہے، کیونکہ اس میں مزدوری، "
-                          "صفائی اور گاڑی کا کرایہ شامل ہوتا ہے۔ یہ فرق تھوڑا ہی ہونا چاہیے، دُگنا نہیں۔"),
+                 intro_ur="آج چکن شاپ پر مرغی کا ریٹ، فی کلو!"),
     "live": dict(label="LIVE CHICKEN RATES - 1 KG", badge="city", background="city",
                  unit_ur="فی کلو", group=True,
-                 intro_ur="السلام علیکم دوستو! آج زندہ مرغی کا ریٹ سنیے، ایک کلو کا۔"),
+                 intro_ur="آج زندہ مرغی کا ریٹ، فی کلو!"),
     "egg": dict(label="EGG RATES - 1 DOZEN", badge="egg", background="egg",
                 unit_ur="فی درجن", group=True,
-                intro_ur="السلام علیکم دوستو! آج انڈوں کا ریٹ سنیے، ایک درجن کا۔"),
+                intro_ur="آج انڈوں کا ریٹ، فی درجن!"),
     "supply": dict(label="SUPPLY RATES", badge="supply", background="supply",
-                   intro_ur="السلام علیکم دوستو! آج کے سپلائی ریٹ سنیے۔"),
+                   intro_ur="آج کا سپلائی ریٹ!"),
 }
 
 OUTRO_UR = "مکمل فہرست مرغی ریٹس ڈاٹ پی کے پر دیکھیں۔"
@@ -82,4 +82,5 @@ FPS = 30
 WIDTH, HEIGHT = 1080, 1920
 VOICE = "ur-PK-AsadNeural"
 VOICE_SPEED = 1.25           # final speed after the natural reading
+INTRO_SPEED = 1.4            # the intro line is spoken a little faster than the rates
 LEAD, GAP, TAIL = 0.45, 0.26, 0.70
