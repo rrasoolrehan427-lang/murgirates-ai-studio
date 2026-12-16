@@ -6,10 +6,19 @@ CATEGORY = {
                  intro_ur="السلام علیکم دوستو! آج کے فارم ریٹ سنیے۔"),
     "mandi": dict(label="MANDI RATES", badge="mandi", background="mandi",
                   intro_ur="السلام علیکم دوستو! آج کے منڈی ریٹ سنیے۔"),
-    "city": dict(label="CITY RATES", badge="city", background="city",
-                 intro_ur="السلام علیکم دوستو! آج کے شہر کے ریٹ سنیے۔"),
-    "egg": dict(label="EGG RATES", badge="egg", background="egg",
-                intro_ur="السلام علیکم دوستو! آج کے انڈے کے ریٹ سنیے۔"),
+    # City videos: what ordinary buyers pay at the chicken shop. Cities with the same
+    # rate are spoken together (group=True), and every rate says its unit.
+    "meat": dict(label="CHICKEN SHOP RATES - 1 KG", badge="city", background="city",
+                 unit_ur="فی کلو", group=True,
+                 intro_ur="السلام علیکم دوستو! یہ آج چکن شاپ پر مرغی کے گوشت کا ریٹ ہے، ایک کلو کا۔ "
+                          "دکان کا ریٹ منڈی کے ریٹ سے تھوڑا زیادہ ہوتا ہے، کیونکہ اس میں مزدوری، "
+                          "صفائی اور گاڑی کا کرایہ شامل ہوتا ہے۔ یہ فرق تھوڑا ہی ہونا چاہیے، دُگنا نہیں۔"),
+    "live": dict(label="LIVE CHICKEN RATES - 1 KG", badge="city", background="city",
+                 unit_ur="فی کلو", group=True,
+                 intro_ur="السلام علیکم دوستو! آج زندہ مرغی کا ریٹ سنیے، ایک کلو کا۔"),
+    "egg": dict(label="EGG RATES - 1 DOZEN", badge="egg", background="egg",
+                unit_ur="فی درجن", group=True,
+                intro_ur="السلام علیکم دوستو! آج انڈوں کا ریٹ سنیے، ایک درجن کا۔"),
     "supply": dict(label="SUPPLY RATES", badge="supply", background="supply",
                    intro_ur="السلام علیکم دوستو! آج کے سپلائی ریٹ سنیے۔"),
 }

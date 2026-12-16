@@ -6,7 +6,7 @@ on:
       category:
         description: "Which rates video to make"
         type: choice
-        options: [farm, mandi, city, egg, supply]
+        options: [farm, mandi, meat, live, egg, supply]
         default: farm
       cities:
         description: "How many cities to speak"
