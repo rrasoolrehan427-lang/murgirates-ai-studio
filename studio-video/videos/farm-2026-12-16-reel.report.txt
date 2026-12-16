@@ -1,0 +1,11 @@
+MurgiRates video report
+video: videos/farm-2026-12-16-reel.mp4
+category: farm
+rates: verified, dated 2026-12-16
+made: 2026-12-16 23:55 (Pakistan time)
+in the video (25): بٹگرام 358, بہاولپور 323, بونیر سوات 360, تراپ 330, جنڈ 330, چکوال 335, راجن پور 332, راولپنڈی 340, رحیم یار خان 330, سرگودھا 330, کہوٹہ 355, گھوٹکی 381, مانسہرہ 355, مردان 350, مہراب پور 360, مورو 360, میرپورخاص 340, نواب شاہ 340, نوشہرو فیروز 360, ہالانی 360, پشاور 405, تونسہ شریف 322, خیرپور 368, دادو 350, ڈیرہ غازی خان 312
+this video carries 25 of 60 usable rates today; the outro points to the full video
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (3): لوئر دیر, لاہور bfa, منگورہ سوات
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
