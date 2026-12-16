@@ -1,0 +1,11 @@
+MurgiRates video report
+video: videos/farm-2026-12-16.mp4
+category: farm
+rates: verified, dated 2026-12-16
+made: 2026-12-16 22:30 (Pakistan time)
+in the video (6): بٹگرام 358, بہاولپور 323, بونیر سوات 360, تراپ 330, جنڈ 330, چکوال 335
+this video carries 6 of 40 usable rates today; the outro points to the full video
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (3): لوئر دیر, لاہور bfa, منگورہ سوات
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
