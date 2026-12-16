@@ -220,7 +220,8 @@ def render(category, cat_cfg, timed, duration, entries, voice_wav, out_path, wor
     raw_path = os.path.join(work, "raw.mp4")
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
                            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", raw_path],
+                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                           "-g", str(FPS * 2), "-keyint_min", str(FPS * 2), "-sc_threshold", "0", raw_path],
                           stdin=subprocess.PIPE)
     for f in range(N):
         ff.stdin.write(frame_at(f).tobytes())
@@ -229,6 +230,6 @@ def render(category, cat_cfg, timed, duration, entries, voice_wav, out_path, wor
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw_path, "-i", voice_wav,
                     "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
                     "-af", "pan=stereo|c0=c0|c1=c0,volume=7dB,alimiter=limit=0.89:level=false",
-                    "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-shortest", "-movflags", "+faststart", out_path], check=True)
+                    "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-shortest", "-movflags", "+faststart", out_path], check=True)
     json.dump(dict(fps=FPS, frames=N, duration=duration), open(os.path.join(work, "render.json"), "w"))
     return out_path

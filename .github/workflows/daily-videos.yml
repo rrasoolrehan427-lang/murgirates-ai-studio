@@ -19,6 +19,9 @@ on:
 # Easy to change: how many of today's rates must be in before a video is made,
 # and how many cities the short reel speaks.
 env:
+  # Facebook: DRAFT = the Reel waits in the Page's drafts (only you see it),
+  # PUBLISHED = it goes public, off = no posting.
+  FACEBOOK: "DRAFT"
   FARM_MIN: "50"
   MANDI_MIN: "3"
   REEL_CITIES: "25"
@@ -67,6 +70,16 @@ jobs:
         run: |
           python studio-video/run.py --category mandi --cities 0 --tag full \
             --require-today --min-rates "$MANDI_MIN" --skip-if-done
+      - name: Post the reel to Facebook
+        if: env.FACEBOOK != 'off'
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+        run: |
+          cd studio-video
+          DAY="${{ steps.pick.outputs.day }}"
+          if [ "${{ steps.pick.outputs.cat }}" = "farm" ]; then V="videos/farm-$DAY-reel.mp4"; else V="videos/mandi-$DAY-full.mp4"; fi
+          python post.py --video "$V" --state "$FACEBOOK"
       - name: Save the videos for download
         uses: actions/upload-artifact@v4
         with:
@@ -81,7 +94,7 @@ jobs:
           git config user.name "video-bot"
           git config user.email "actions@users.noreply.github.com"
           git add studio-video/names studio-video/cache/voice
-          git add studio-video/videos/*.report.txt 2>/dev/null || true
+          git add studio-video/videos/*.report.txt studio-video/videos/*.posted.txt 2>/dev/null || true
           git commit -m "Daily: ${{ steps.pick.outputs.cat }} [skip ci]" || echo "nothing new"
           git pull --no-rebase --no-edit
           git push

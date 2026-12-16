@@ -11,6 +11,11 @@ on:
       cities:
         description: "How many cities to speak"
         default: "6"
+      facebook:
+        description: "Facebook: none = don't post, DRAFT = only you see it, PUBLISHED = public"
+        type: choice
+        options: [none, DRAFT, PUBLISHED]
+        default: none
 
 permissions:
   contents: write
@@ -29,9 +34,18 @@ jobs:
           sudo apt-get install -y -q ffmpeg
           pip install -q -r studio-video/requirements.txt
       - name: Make the video
+        id: make
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python studio-video/run.py --category "${{ inputs.category }}" --cities "${{ inputs.cities }}"
+      - name: Post to Facebook
+        if: inputs.facebook != 'none' && steps.make.outputs.video != ''
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+        run: |
+          cd studio-video
+          python post.py --video "${{ steps.make.outputs.video }}" --state "${{ inputs.facebook }}"
       - name: Save the video for download
         uses: actions/upload-artifact@v4
         with:

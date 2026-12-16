@@ -79,6 +79,9 @@ os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
 render.render(args.category, CATEGORY[args.category], timed, duration, entries, wav, out, work, sample, day)
 ok = checks.verify(out, wav, len(lines))
 print("made", out)
+if os.environ.get("GITHUB_OUTPUT"):
+    with open(os.environ["GITHUB_OUTPUT"], "a") as gh:
+        gh.write(f"video={out}\n")
 
 # A small text report saved next to the video, so anyone can see what went into it.
 try:
