@@ -16,6 +16,11 @@ on:
         type: choice
         options: [none, DRAFT, PUBLISHED]
         default: none
+      instagram:
+        description: "Instagram: no = don't post, yes = post it (Instagram has no drafts)"
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
 
 permissions:
   contents: write
@@ -46,6 +51,14 @@ jobs:
         run: |
           cd studio-video
           python post.py --video "${{ steps.make.outputs.video }}" --state "${{ inputs.facebook }}"
+      - name: Post to Instagram
+        if: inputs.instagram == 'yes' && steps.make.outputs.video != ''
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: |
+          cd studio-video
+          python post.py --video "${{ steps.make.outputs.video }}" --platform instagram
       - name: Save the video for download
         uses: actions/upload-artifact@v4
         with:

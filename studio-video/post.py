@@ -1,6 +1,7 @@
-"""Posts a finished video to the Facebook Page as a Reel.
+"""Posts a finished video as a Reel to the Facebook Page or to Instagram.
 
     python post.py --video videos/farm-2026-12-17-reel.mp4 --state DRAFT
+    python post.py --video videos/farm-2026-12-17-reel.mp4 --platform instagram
 
 --state DRAFT      the Reel waits in your Page's drafts; only you see it (default, safe)
 --state PUBLISHED  the Reel goes public on the Page
@@ -20,6 +21,7 @@ import urllib.request
 
 GRAPH = "https://graph.facebook.com/v26.0"
 RUPLOAD = "https://rupload.facebook.com/video-upload/v26.0"
+IG_RUPLOAD = "https://rupload.facebook.com/ig-api-upload/v26.0"
 
 # Caption title per category, in Urdu and English.
 TITLE = {
@@ -69,7 +71,7 @@ def duration_of(path):
     return float(out.stdout.strip() or 0)
 
 
-def caption(video):
+def caption(video, platform="facebook"):
     """Builds the caption from the video's report file (category, date, cities)."""
     base = os.path.splitext(video)[0]
     report = {}
@@ -85,46 +87,20 @@ def caption(video):
              "",
              *[n for n in NOTE.get(cat, [])],
              *([""] if cat in NOTE else []),
-             "پوری فہرست اور ہر شہر کا ریٹ: murgirate.pk",
-             "Full list for every city: murgirate.pk",
+             "پوری فہرست اور ہر شہر کا ریٹ: murgirate.pk" + (" (لنک بائیو میں)" if platform == "instagram" else ""),
+             "Full list for every city: murgirate.pk" + (" - link in bio" if platform == "instagram" else ""),
              "",
              f"#MurgiRates {TAGS.get(cat, '')} #Pakistan #PoultryRates".strip()]
     return "\n".join(lines)
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--video", required=True)
-    p.add_argument("--state", default="DRAFT", choices=["DRAFT", "PUBLISHED"])
-    args = p.parse_args()
-
-    token = os.environ.get("FB_PAGE_TOKEN", "").strip()
-    page = os.environ.get("FB_PAGE_ID", "").strip()
-    if not token or not page:
-        say("facebook: no FB_PAGE_TOKEN / FB_PAGE_ID secrets - not posting")
-        return 0
-    if not os.path.exists(args.video):
-        say(f"facebook: {args.video} was not made today - nothing to post")
-        return 0
-    marker = os.path.splitext(args.video)[0] + ".posted.txt"
-    if os.path.exists(marker):
-        say(f"facebook: already posted ({marker}) - not posting twice")
-        return 0
-    if "sample" in os.path.basename(args.video):
-        say("facebook: this is a SAMPLE video - sample numbers are never posted")
-        return 0
-    secs = duration_of(args.video)
-    if not 3 <= secs <= 90:
-        say(f"facebook: video is {secs:.0f}s; Facebook Reels must be 3-90s - not posting this one")
-        return 0
-
-    size = os.path.getsize(args.video)
-    say(f"facebook: uploading {os.path.basename(args.video)} ({secs:.0f}s, {size // 1024} KB) as {args.state}")
+def post_facebook(video, state, token, page):
+    size = os.path.getsize(video)
     start = call("POST", f"{GRAPH}/{page}/video_reels", {"upload_phase": "start", "access_token": token})
     vid = start.get("video_id")
     if not vid:
         raise SystemExit("Facebook did not start an upload session")
-    with open(args.video, "rb") as f:
+    with open(video, "rb") as f:
         data = f.read()
     up = call("POST", f"{RUPLOAD}/{vid}", headers={
         "Authorization": f"OAuth {token}", "offset": "0", "file_size": str(size),
@@ -133,10 +109,9 @@ def main():
         raise SystemExit(f"upload was not accepted: {up}")
     fin = call("POST", f"{GRAPH}/{page}/video_reels", {
         "access_token": token, "video_id": vid, "upload_phase": "finish",
-        "video_state": args.state, "description": caption(args.video)})
+        "video_state": state, "description": caption(video, "facebook")})
     if not fin.get("success"):
         raise SystemExit(f"finish was not accepted: {fin}")
-
     # Wait until Facebook has processed the video, so a problem shows up here and not later.
     status = {}
     for _ in range(40):
@@ -148,9 +123,80 @@ def main():
         if vs == "error" or any(status.get(k, {}).get("status") == "error"
                                 for k in ("uploading_phase", "processing_phase", "publishing_phase")):
             raise SystemExit(f"Facebook could not process the video: {json.dumps(status)}")
-    say(f"facebook: done - video id {vid}, state {args.state}, status {status.get('video_status', '?')}")
+    return vid, f"state {state}, status {status.get('video_status', '?')}"
+
+
+def post_instagram(video, token, ig_user):
+    size = os.path.getsize(video)
+    box = call("POST", f"{GRAPH}/{ig_user}/media", {
+        "media_type": "REELS", "upload_type": "resumable", "share_to_feed": "true",
+        "caption": caption(video, "instagram"), "access_token": token})
+    cid = box.get("id")
+    if not cid:
+        raise SystemExit("Instagram did not create a media container")
+    with open(video, "rb") as f:
+        data = f.read()
+    up = call("POST", f"{IG_RUPLOAD}/{cid}", headers={
+        "Authorization": f"OAuth {token}", "offset": "0", "file_size": str(size),
+        "Content-Type": "application/octet-stream"}, body=data)
+    if not up.get("success"):
+        raise SystemExit(f"Instagram upload was not accepted: {up}")
+    # Instagram must finish processing the video before it can be published.
+    code = ""
+    for _ in range(40):
+        time.sleep(15)
+        st = call("GET", f"{GRAPH}/{cid}", {"fields": "status_code,status", "access_token": token})
+        code = st.get("status_code", "")
+        if code == "FINISHED":
+            break
+        if code in ("ERROR", "EXPIRED"):
+            raise SystemExit(f"Instagram could not process the video: {st.get('status', code)}")
+    if code != "FINISHED":
+        raise SystemExit("Instagram was still processing the video after 10 minutes; it will be tried next run")
+    pub = call("POST", f"{GRAPH}/{ig_user}/media_publish", {"creation_id": cid, "access_token": token})
+    if not pub.get("id"):
+        raise SystemExit(f"Instagram did not publish: {pub}")
+    return pub["id"], "published"
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--video", required=True)
+    p.add_argument("--platform", default="facebook", choices=["facebook", "instagram"])
+    p.add_argument("--state", default="DRAFT", choices=["DRAFT", "PUBLISHED"],
+                   help="Facebook only; Instagram has no drafts, so it always publishes")
+    args = p.parse_args()
+    name = args.platform
+
+    token = os.environ.get("FB_PAGE_TOKEN", "").strip()
+    target = os.environ.get("FB_PAGE_ID" if name == "facebook" else "IG_USER_ID", "").strip()
+    if not token or not target:
+        need = "FB_PAGE_TOKEN / FB_PAGE_ID" if name == "facebook" else "FB_PAGE_TOKEN / IG_USER_ID"
+        say(f"{name}: no {need} secrets - not posting")
+        return 0
+    if not os.path.exists(args.video):
+        say(f"{name}: {args.video} was not made today - nothing to post")
+        return 0
+    marker = os.path.splitext(args.video)[0] + (".posted.txt" if name == "facebook" else ".posted-instagram.txt")
+    if os.path.exists(marker):
+        say(f"{name}: already posted ({marker}) - not posting twice")
+        return 0
+    if "sample" in os.path.basename(args.video):
+        say(f"{name}: this is a SAMPLE video - sample numbers are never posted")
+        return 0
+    secs = duration_of(args.video)
+    if not 3 <= secs <= 90:
+        say(f"{name}: video is {secs:.0f}s; reels must be 3-90s - not posting this one")
+        return 0
+
+    say(f"{name}: uploading {os.path.basename(args.video)} ({secs:.0f}s, {os.path.getsize(args.video) // 1024} KB)")
+    if name == "facebook":
+        vid, how = post_facebook(args.video, args.state, token, target)
+    else:
+        vid, how = post_instagram(args.video, token, target)
+    say(f"{name}: done - id {vid}, {how}")
     with open(marker, "w", encoding="utf-8") as f:
-        f.write(f"posted to Facebook Page {page}\nvideo id: {vid}\nstate: {args.state}\n"
+        f.write(f"posted to {name} {target}\nid: {vid}\n{how}\n"
                 f"time: {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}\n")
     return 0
 

@@ -26,6 +26,7 @@ on:
 
 env:
   FACEBOOK: "PUBLISHED"     # PUBLISHED = public, DRAFT = only you see it, off = no posting
+  INSTAGRAM: "on"           # on = post every reel to Instagram too, off = don't
   FARM_MIN: "50"            # farm video waits until this many of today's rates are in
   MANDI_MIN: "3"
   CITY_MIN: "3"
@@ -80,11 +81,12 @@ jobs:
               done ;;
           esac
           exit $ok
-      - name: Post to Facebook
-        if: always() && env.FACEBOOK != 'off'
+      - name: Post to Facebook and Instagram
+        if: always()
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: |
           cd studio-video
           DAY="${{ steps.pick.outputs.day }}"
@@ -92,7 +94,8 @@ jobs:
           for v in videos/*-"$DAY"-reel.mp4; do
             [ -e "$v" ] || continue
             grep -q "checks: passed" "${v%.mp4}.report.txt" 2>/dev/null || { echo "skip $v: checks did not pass"; continue; }
-            python post.py --video "$v" --state "$FACEBOOK" || ok=1
+            if [ "$FACEBOOK" != "off" ]; then python post.py --video "$v" --state "$FACEBOOK" || ok=1; fi
+            if [ "$INSTAGRAM" = "on" ]; then python post.py --video "$v" --platform instagram || ok=1; fi
           done
           exit $ok
       - name: Save the videos for download
@@ -109,7 +112,7 @@ jobs:
           git config user.name "video-bot"
           git config user.email "actions@users.noreply.github.com"
           git add studio-video/names studio-video/cache/voice
-          git add studio-video/videos/*.report.txt studio-video/videos/*.posted.txt 2>/dev/null || true
+          git add studio-video/videos/*.report.txt studio-video/videos/*.posted*.txt 2>/dev/null || true
           git commit -m "Daily: ${{ steps.pick.outputs.group }} [skip ci]" || echo "nothing new"
           git pull --no-rebase --no-edit
           git push

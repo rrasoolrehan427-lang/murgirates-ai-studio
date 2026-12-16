@@ -19,6 +19,7 @@ import urllib.request
 
 GRAPH = "https://graph.facebook.com/v25.0"
 NEEDED = {"pages_show_list", "pages_read_engagement", "pages_manage_posts"}
+IG_NEEDED = {"instagram_basic", "instagram_content_publish"}
 
 try:
     sys.stdout.reconfigure(errors="replace")
@@ -148,6 +149,20 @@ def main():
     print(f"  OK - Page: {page.get('name')}")
     print(f"  OK - can post: yes.  Expires: {'never' if never else 'yes (tell Claude)'}")
 
+    ig_id = ""
+    ig_missing = IG_NEEDED - set(info.get("scopes") or [])
+    if ig_missing:
+        print("  Instagram: not included (token is missing " + ", ".join(sorted(ig_missing)) + ")")
+    else:
+        acct = get("/" + page["id"], {"fields": "instagram_business_account{id,username}",
+                                       "access_token": page["access_token"]}).get("instagram_business_account")
+        if acct and acct.get("id"):
+            ig_id = acct["id"]
+            print(f"  OK - Instagram: @{acct.get('username', '?')} is linked to this Page")
+        else:
+            print("  Instagram: NO Instagram Business account is linked to this Page yet.")
+            print("             Link it first (see Claude's steps), then run this again.")
+
     print()
     if copy_to_clipboard(page["access_token"]):
         print("DONE. The Page key is copied to your clipboard.")
@@ -155,9 +170,12 @@ def main():
         print("I could not copy it automatically. Here it is (type  cls  afterwards):")
         print(page["access_token"])
     print()
-    print("Make TWO GitHub secrets (Settings > Secrets and variables > Actions > New repository secret):")
+    print("Make these GitHub secrets (Settings > Secrets and variables > Actions > New repository secret):")
     print("   Name: FB_PAGE_TOKEN    Secret: press Ctrl+V")
     print(f"   Name: FB_PAGE_ID       Secret: {page['id']}")
+    if ig_id:
+        print(f"   Name: IG_USER_ID       Secret: {ig_id}")
+        print("(If FB_PAGE_TOKEN already exists on GitHub, open it and press Update instead of making a new one.)")
 
 
 if __name__ == "__main__":
