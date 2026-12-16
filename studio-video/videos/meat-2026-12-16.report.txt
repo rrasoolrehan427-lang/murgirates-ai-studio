@@ -2,7 +2,7 @@ MurgiRates video report
 video: videos/meat-2026-12-16.mp4
 category: meat
 rates: verified, dated 2026-12-16
-made: 2026-12-17 00:18 (Pakistan time)
+made: 2026-12-17 00:48 (Pakistan time)
 in the video (4): سیالکوٹ نارووال 560, فیصل آباد 511, گھوٹکی 520, لاہور 519
 left out, not readable as Urdu (0): none
 left out, not confirmed as real places (0): none
