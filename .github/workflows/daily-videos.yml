@@ -1,30 +1,38 @@
 name: Daily videos
 
-# The farm evening has three attempts: the first one that finds enough rates makes the
-# videos, and the later attempts see the report and stay quiet.
+# ---------------------------------------------------------------------------------
+# YOUR SETTINGS - change any value with the pencil (edit) button on GitHub.
+# Times are in world time (UTC) = Pakistan time minus 5 hours.
+#   "7 8 * * *"   means 8:07 UTC  = 1:07 pm Pakistan
+#   "12 15 * * *" means 15:12 UTC = 8:12 pm Pakistan
+# Each video is tried more than once; once it is made, later tries stay quiet.
+# If you change a time here, change the same text in "Pick the group" below too.
+# ---------------------------------------------------------------------------------
 on:
   schedule:
-    - cron: "12 15 * * *"   # 8:12 pm Pakistan time - farm, first try
-    - cron: "12 16 * * *"   # 9:12 pm Pakistan time - farm, second try
-    - cron: "12 17 * * *"   # 10:12 pm Pakistan time - farm, last try
-    - cron: "7 8 * * *"     # 1:07 pm Pakistan time - mandi
+    - cron: "7 8 * * *"     # 1:07 pm  - mandi
+    - cron: "7 9 * * *"     # 2:07 pm  - city videos (chicken shop, live, egg), 1st try
+    - cron: "7 13 * * *"    # 6:07 pm  - city videos, 2nd try
+    - cron: "12 15 * * *"   # 8:12 pm  - farm, 1st try
+    - cron: "12 16 * * *"   # 9:12 pm  - farm, 2nd try
+    - cron: "12 17 * * *"   # 10:12 pm - farm, last try
   workflow_dispatch:
     inputs:
-      category:
-        description: "Test one scheduled video now"
+      group:
+        description: "Run one group now"
         type: choice
-        options: [farm, mandi]
+        options: [farm, mandi, city]
         default: farm
 
-# Easy to change: how many of today's rates must be in before a video is made,
-# and how many cities the short reel speaks.
 env:
-  # Facebook: DRAFT = the Reel waits in the Page's drafts (only you see it),
-  # PUBLISHED = it goes public, off = no posting.
-  FACEBOOK: "DRAFT"
-  FARM_MIN: "50"
+  FACEBOOK: "PUBLISHED"     # PUBLISHED = public, DRAFT = only you see it, off = no posting
+  FARM_MIN: "50"            # farm video waits until this many of today's rates are in
   MANDI_MIN: "3"
-  REEL_CITIES: "25"
+  CITY_MIN: "3"
+  REEL_CITIES: "25"         # cities in a Facebook reel (keeps it under 90 seconds)
+  GUARD_GAP: "70"           # number guard: rupees a rate may differ in a short list
+  GUARD_PCT: "0.20"         # ... or this share of the middle rate, whichever is bigger
+  GUARD_MIN_SPREAD: "30"    # number guard for long lists (see engine/guard.py)
 
 permissions:
   contents: write
@@ -42,59 +50,66 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q ffmpeg
           pip install -q -r studio-video/requirements.txt
-      - name: Pick today's video
+      - name: Pick the group
         id: pick
         run: |
-          if [ -n "${{ inputs.category }}" ]; then
-            CAT="${{ inputs.category }}"
-          elif [ "$(date -u +%H)" -ge 12 ]; then
-            CAT=farm
-          else
-            CAT=mandi
-          fi
-          echo "cat=$CAT" >> "$GITHUB_OUTPUT"
+          case "${{ github.event.schedule }}" in
+            "7 8 * * *") G=mandi ;;
+            "7 9 * * *"|"7 13 * * *") G=city ;;
+            "12 15 * * *"|"12 16 * * *"|"12 17 * * *") G=farm ;;
+            *) G="${{ inputs.group }}" ;;
+          esac
+          echo "group=${G:-farm}" >> "$GITHUB_OUTPUT"
           echo "day=$(TZ=Asia/Karachi date +%F)" >> "$GITHUB_OUTPUT"
-      - name: "Farm: the short reel and the full video"
-        if: steps.pick.outputs.cat == 'farm'
+      - name: Make the videos
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          python studio-video/run.py --category farm --cities "$REEL_CITIES" --tag reel \
-            --require-today --min-rates "$FARM_MIN" --skip-if-done
-          python studio-video/run.py --category farm --cities 0 --tag full \
-            --require-today --min-rates "$FARM_MIN" --skip-if-done
-      - name: "Mandi: the full video"
-        if: steps.pick.outputs.cat == 'mandi'
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: |
-          python studio-video/run.py --category mandi --cities 0 --tag full \
-            --require-today --min-rates "$MANDI_MIN" --skip-if-done
-      - name: Post the reel to Facebook
-        if: env.FACEBOOK != 'off'
+          cd studio-video
+          ok=0
+          make() { python run.py --require-today --skip-if-done "$@" || ok=1; }
+          case "${{ steps.pick.outputs.group }}" in
+            farm)
+              make --category farm --cities "$REEL_CITIES" --tag reel --min-rates "$FARM_MIN"
+              make --category farm --cities 0 --tag full --min-rates "$FARM_MIN" ;;
+            mandi)
+              make --category mandi --cities "$REEL_CITIES" --tag reel --min-rates "$MANDI_MIN" ;;
+            city)
+              for c in meat live egg; do
+                make --category "$c" --cities "$REEL_CITIES" --tag reel --min-rates "$CITY_MIN"
+              done ;;
+          esac
+          exit $ok
+      - name: Post to Facebook
+        if: always() && env.FACEBOOK != 'off'
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
         run: |
           cd studio-video
           DAY="${{ steps.pick.outputs.day }}"
-          if [ "${{ steps.pick.outputs.cat }}" = "farm" ]; then V="videos/farm-$DAY-reel.mp4"; else V="videos/mandi-$DAY-full.mp4"; fi
-          python post.py --video "$V" --state "$FACEBOOK"
+          ok=0
+          for v in videos/*-"$DAY"-reel.mp4; do
+            [ -e "$v" ] || continue
+            grep -q "checks: passed" "${v%.mp4}.report.txt" 2>/dev/null || { echo "skip $v: checks did not pass"; continue; }
+            python post.py --video "$v" --state "$FACEBOOK" || ok=1
+          done
+          exit $ok
       - name: Save the videos for download
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: daily-${{ steps.pick.outputs.cat }}-${{ steps.pick.outputs.day }}
-          path: |
-            studio-video/videos/*-${{ steps.pick.outputs.day }}-reel.mp4
-            studio-video/videos/*-${{ steps.pick.outputs.day }}-full.mp4
+          name: daily-${{ steps.pick.outputs.group }}-${{ steps.pick.outputs.day }}
+          path: studio-video/videos/*-${{ steps.pick.outputs.day }}-*.mp4
           retention-days: 14
           if-no-files-found: ignore
       - name: Keep the reports, the name answers and the voice cache in the repository
+        if: always()
         run: |
           git config user.name "video-bot"
           git config user.email "actions@users.noreply.github.com"
           git add studio-video/names studio-video/cache/voice
           git add studio-video/videos/*.report.txt studio-video/videos/*.posted.txt 2>/dev/null || true
-          git commit -m "Daily: ${{ steps.pick.outputs.cat }} [skip ci]" || echo "nothing new"
+          git commit -m "Daily: ${{ steps.pick.outputs.group }} [skip ci]" || echo "nothing new"
           git pull --no-rebase --no-edit
           git push

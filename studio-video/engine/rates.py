@@ -3,6 +3,7 @@
 import os
 from dataclasses import dataclass
 
+from . import guard
 from .config import is_urdu
 
 
@@ -21,6 +22,9 @@ SAMPLE = [Rate("Rawalpindi", 345, "kg"), Rate("Lahore", 342, "kg"), Rate("Karach
 SKIPPED: list[str] = []
 # How many of today's rates passed all checks in the last fetch(), even beyond the limit.
 USABLE_TOTAL = 0
+# Rates held back by the number guard in the last fetch(), and the range it allowed.
+HELD: list = []
+GUARD_RANGE = None
 
 
 def fetch(category: str, limit: int, can_speak=None):
@@ -28,8 +32,10 @@ def fetch(category: str, limit: int, can_speak=None):
     left out (and noted in SKIPPED) instead of being read out in English letters.
     A limit of 0 means no limit (every usable rate). After a call, USABLE_TOTAL says how
     many of today's rates passed all checks, even those beyond the limit."""
-    global USABLE_TOTAL
+    global USABLE_TOTAL, GUARD_RANGE
     SKIPPED.clear()
+    HELD.clear()
+    GUARD_RANGE = None
     USABLE_TOTAL = 0
     if limit <= 0:
         limit = 10 ** 9
@@ -52,7 +58,7 @@ def fetch(category: str, limit: int, can_speak=None):
             (category, day),
         )
         rows = cur.fetchall()
-    seen, rates = set(), []
+    seen, usable = set(), []
     for city, value, unit, _ in rows:
         key = city.strip().lower()
         if key in seen:
@@ -61,12 +67,14 @@ def fetch(category: str, limit: int, can_speak=None):
         if can_speak is not None and not can_speak(city):
             SKIPPED.append(city.strip())
             continue
-        USABLE_TOTAL += 1
-        if len(rates) < limit:
-            nm = city.strip()
-            if not is_urdu(nm):
-                nm = nm.title()
-            rates.append(Rate(nm, int(round(float(value))), unit or "kg"))
+        nm = city.strip()
+        if not is_urdu(nm):
+            nm = nm.title()
+        usable.append(Rate(nm, int(round(float(value))), unit or "kg"))
+    kept, held, GUARD_RANGE = guard.split(usable)
+    HELD.extend(held)
+    USABLE_TOTAL = len(kept)
+    rates = kept[:limit]
     if not rates:
         why = f" (no Urdu spelling yet for: {', '.join(SKIPPED)})" if SKIPPED else ""
         raise SystemExit(f"no usable rates for '{category}' on {day}{why}")

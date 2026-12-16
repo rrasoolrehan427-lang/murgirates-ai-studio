@@ -65,6 +65,9 @@ if unreadable:
     print(f"NOTE: left out, not readable as Urdu ({len(unreadable)}): " + ", ".join(unreadable))
 if checker.unverified:
     print(f"NOTE: left out, not confirmed as real places ({len(checker.unverified)}): " + ", ".join(checker.unverified))
+if rates.HELD:
+    print(f"NOTE: held back by the number guard (allowed {rates.GUARD_RANGE[0]}-{rates.GUARD_RANGE[1]}): "
+          + ", ".join(f"{r.city} {r.value}" for r in rates.HELD))
 if checker.map_trouble:
     print("NOTE: the map service could not be reached for some names; they will be tried again next run")
 truncated = rates.USABLE_TOTAL > len(rs)
@@ -101,6 +104,11 @@ with open(os.path.splitext(out)[0] + ".report.txt", "w", encoding="utf-8") as f:
         f.write(f"this video carries {len(rs)} of {rates.USABLE_TOTAL} usable rates today; the outro points to the full video\n")
     f.write(f"left out, not readable as Urdu ({len(unreadable)}): " + (", ".join(unreadable) or "none") + "\n")
     f.write(f"left out, not confirmed as real places ({len(checker.unverified)}): " + (", ".join(checker.unverified) or "none") + "\n")
+    if rates.HELD:
+        f.write(f"held back by the number guard - too far from today's other rates (allowed "
+                f"{rates.GUARD_RANGE[0]}-{rates.GUARD_RANGE[1]}) ({len(rates.HELD)}): "
+                + ", ".join(f"{r.city} {r.value}" for r in rates.HELD) + "\n")
+        f.write("check these on the website; if a number is really right, it will be spoken again once it is in line\n")
     if checker.map_trouble:
         f.write("note: the map service could not be reached for some names; they will be tried again next run\n")
     if checker.unverified:
