@@ -25,8 +25,8 @@ on:
         default: farm
 
 env:
-  FACEBOOK: "PUBLISHED"     # PUBLISHED = public, DRAFT = only you see it, off = no posting
-  INSTAGRAM: "on"           # on = post every reel to Instagram too, off = don't
+    FACEBOOK: "off"     # PUBLISHED = public, DRAFT = only you see it, off = no posting
+   INSTAGRAM: "off"           # on = post every reel to Instagram too, off = don't
   FARM_MIN: "50"            # farm video waits until this many of today's rates are in
   MANDI_MIN: "3"
   CITY_MIN: "3"
