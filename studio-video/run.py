@@ -66,6 +66,8 @@ if args.min_rates and rates.USABLE_TOTAL < args.min_rates:
     print(f"skip: only {rates.USABLE_TOTAL} usable rates so far (waiting for {args.min_rates}) - no video made")
     sys.exit(0)
 unreadable = [s for s in rates.SKIPPED if s not in checker.unverified]
+if not sample:
+    print(f"sources: only {', '.join(rates.SOURCES)} - {rates.OTHER_SOURCES} rates from other sources left out")
 print(f"rates: {args.category} {day} ({'SAMPLE' if sample else 'verified'}):", ", ".join(f"{r.city} {r.value}" for r in rs))
 if unreadable:
     print(f"NOTE: left out, not readable as Urdu ({len(unreadable)}): " + ", ".join(unreadable))
@@ -104,6 +106,8 @@ with open(os.path.splitext(out)[0] + ".report.txt", "w", encoding="utf-8") as f:
     f.write(f"video: {out}\n")
     f.write(f"category: {args.category}\n")
     f.write("rates: SAMPLE numbers (not real)\n" if sample else f"rates: verified, dated {day}\n")
+    if not sample:
+        f.write(f"sources: only {', '.join(rates.SOURCES)} ({rates.OTHER_SOURCES} rates from other sources left out)\n")
     f.write(f"made: {stamp}\n")
     f.write(f"in the video ({len(rs)}): " + ", ".join(f"{r.city} {r.value}" for r in rs) + "\n")
     if truncated:

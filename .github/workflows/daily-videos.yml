@@ -27,6 +27,7 @@ on:
 env:
   FACEBOOK: "PUBLISHED"     # PUBLISHED = public, DRAFT = only you see it, off = no posting
   INSTAGRAM: "on"           # on = post every reel to Instagram too, off = don't
+  RATE_SOURCES: "poultryhub,ppr"   # only rates from Poultry Hub (poultryhub) and Pakistan Poultry Rates (ppr)
   FARM_MIN: "50"            # farm video waits until this many of today's rates are in
   MANDI_MIN: "3"
   CITY_MIN: "3"

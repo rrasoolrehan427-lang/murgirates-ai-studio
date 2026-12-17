@@ -21,6 +21,13 @@ SAMPLE = [Rate("Rawalpindi", 345, "kg"), Rate("Lahore", 342, "kg"), Rate("Karach
           Rate("Multan", 338, "kg"), Rate("Peshawar", 348, "kg"), Rate("Faisalabad", 340, "kg")]
 
 
+# Policy: the chicken only speaks rates from these sources (the "source" column of the
+# rates table). poultryhub = Poultry Hub, ppr = Pakistan Poultry Rates.
+# Can be changed with RATE_SOURCES in the workflow file, e.g. "poultryhub,ppr".
+SOURCES = [s.strip() for s in os.environ.get("RATE_SOURCES", "poultryhub,ppr").split(",") if s.strip()]
+# How many of today's verified rates were left out because they came from another source.
+OTHER_SOURCES = 0
+
 # Cities left out of the last fetch() because they have no Urdu spelling yet.
 SKIPPED: list[str] = []
 # How many of today's rates passed all checks in the last fetch(), even beyond the limit.
@@ -35,7 +42,8 @@ def fetch(category: str, limit: int, can_speak=None):
     left out (and noted in SKIPPED) instead of being read out in English letters.
     A limit of 0 means no limit (every usable rate). After a call, USABLE_TOTAL says how
     many of today's rates passed all checks, even those beyond the limit."""
-    global USABLE_TOTAL, GUARD_RANGE
+    global USABLE_TOTAL, GUARD_RANGE, OTHER_SOURCES
+    OTHER_SOURCES = 0
     SKIPPED.clear()
     HELD.clear()
     GUARD_RANGE = None
@@ -48,19 +56,24 @@ def fetch(category: str, limit: int, can_speak=None):
         return SAMPLE[:limit], "sample", True
     import psycopg
     with psycopg.connect(url, connect_timeout=20) as conn, conn.cursor() as cur:
-        cur.execute("select max(date) from public.studio_rates where cat = %s", (category,))
+        cur.execute("select max(date) from public.studio_rates where cat = %s and source = any(%s)",
+                    (category, SOURCES))
         day = cur.fetchone()[0]
         if day is None:
-            raise SystemExit(f"no verified rates found for category '{category}'")
+            raise SystemExit(f"no verified rates from {', '.join(SOURCES)} for category '{category}'")
         cur.execute(
             """select city, value, unit, min(rank) as best_rank
-               from public.studio_rates where cat = %s and date = %s
+               from public.studio_rates where cat = %s and date = %s and source = any(%s)
                group by city, value, unit
                order by best_rank, city
                limit 400""",
-            (category, day),
+            (category, day, SOURCES),
         )
         rows = cur.fetchall()
+        cur.execute("""select count(*) from public.studio_rates
+                       where cat = %s and date = %s and not (source = any(%s))""",
+                    (category, day, SOURCES))
+        OTHER_SOURCES = cur.fetchone()[0]
     seen, usable = set(), []
     for city, value, unit, _ in rows:
         # "سیالکوٹ / نارووال" and "سیالکوٹ نارووال" are the same place: compare names
