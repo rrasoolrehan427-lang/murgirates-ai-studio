@@ -1,0 +1,10 @@
+MurgiRates video report
+video: videos/mandi-2026-12-17-reel.mp4
+category: mandi
+rates: verified, dated 2026-12-17
+made: 2026-12-17 20:02 (Pakistan time)
+in the video (9): پشاور 395, رحیم یار خان 330, ساہیوال 328, سرگودھا 330, فیصل آباد 340, کراچی 346, گوجرانوالہ 335, لاہور 330, ملتان 312
+left out, not readable as Urdu (1): Sheran wala
+left out, not confirmed as real places (1): ٹولنٹن منڈی
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
