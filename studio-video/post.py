@@ -19,6 +19,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from engine import studio_db
+
 GRAPH = "https://graph.facebook.com/v26.0"
 RUPLOAD = "https://rupload.facebook.com/video-upload/v26.0"
 IG_RUPLOAD = "https://rupload.facebook.com/ig-api-upload/v26.0"
@@ -91,6 +93,11 @@ def caption(video, platform="facebook"):
              "Full list for every city: murgirate.pk" + (" - link in bio" if platform == "instagram" else ""),
              "",
              f"#MurgiRates {TAGS.get(cat, '')} #Pakistan #PoultryRates".strip()]
+    mine = studio_db.hashtags(platform, "\n".join(lines))
+    if mine is not None:                 # the dashboard's Keywords page decides the hashtags
+        lines[-1] = " ".join(mine)
+        if not mine:
+            lines = lines[:-2]
     return "\n".join(lines)
 
 
@@ -189,11 +196,23 @@ def main():
         say(f"{name}: video is {secs:.0f}s; reels must be 3-90s - not posting this one")
         return 0
 
+    allowed, why = studio_db.may_post(name)
+    if not allowed:
+        say(f"{name}: not posting - {why}")
+        studio_db.record_skipped(args.video, name, why)
+        return 0
+
     say(f"{name}: uploading {os.path.basename(args.video)} ({secs:.0f}s, {os.path.getsize(args.video) // 1024} KB)")
-    if name == "facebook":
-        vid, how = post_facebook(args.video, args.state, token, target)
-    else:
-        vid, how = post_instagram(args.video, token, target)
+    try:
+        if name == "facebook":
+            vid, how = post_facebook(args.video, args.state, token, target)
+        else:
+            vid, how = post_instagram(args.video, token, target)
+    except SystemExit as e:
+        studio_db.record_posted(args.video, name, None, None, error=str(e))
+        raise
+    url = f"https://www.facebook.com/reel/{vid}" if name == "facebook" else None
+    studio_db.record_posted(args.video, name, vid, url)
     say(f"{name}: done - id {vid}, {how}")
     with open(marker, "w", encoding="utf-8") as f:
         f.write(f"posted to {name} {target}\nid: {vid}\n{how}\n"

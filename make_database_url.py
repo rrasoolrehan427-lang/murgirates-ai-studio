@@ -1,6 +1,7 @@
 """Builds the DATABASE_URL secret for GitHub from your own .env file.
 
 Run it from the project folder:   python make_database_url.py
+For the dashboard link (studio login):   python make_database_url.py studio
 
 It reads DB_HOST, DB_PORT, DB_NAME, DB_USER and DB_PASSWORD (the READ-ONLY login) from the
 .env file, tests that login, and copies the finished address to your clipboard.
@@ -129,6 +130,31 @@ def test_login(psycopg, url, secrets):
              "\n  Check DB_HOST, DB_USER and DB_PASSWORD in your .env file, then run this again.")
 
 
+def test_studio_login(psycopg, url, secrets):
+    def clean(message):
+        for s in secrets:
+            if s:
+                message = message.replace(s, "********")
+        return message
+    print("Testing the studio login...")
+    try:
+        with psycopg.connect(url, connect_timeout=20, autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute("select key, value from public.studio_settings order by key")
+            print("  OK - connected. Dashboard switches it can see:")
+            for k, val in cur.fetchall():
+                print(f"    {k} = {val}")
+            try:
+                cur.execute("select 1 from public.rates limit 1")
+                stop("This login can read the raw rates table, so it is NOT the studio login. Tell Claude.")
+            except psycopg.Error:
+                print("  OK - this login cannot touch the rates table (good).")
+    except SystemExit:
+        raise
+    except Exception as e:
+        first = (str(e).strip().splitlines() or [""])[0]
+        stop("The test connection failed.\n  " + type(e).__name__ + ": " + clean(first))
+
+
 def main():
     psycopg = load_psycopg()
 
@@ -139,12 +165,14 @@ def main():
     print("Found: " + str(env_file))
 
     v = read_env(env_file)
+    studio = len(sys.argv) > 1 and sys.argv[1].lower() == "studio"
+    uvar, pvar = ("DB_WRITE_USER", "DB_WRITE_PASSWORD") if studio else ("DB_USER", "DB_PASSWORD")
     host = v.get("DB_HOST", "")
     port = v.get("DB_PORT", "") or "5432"
     name = v.get("DB_NAME", "") or "postgres"
-    user = v.get("DB_USER", "")
-    password = v.get("DB_PASSWORD", "")
-    missing = [k for k, val in (("DB_HOST", host), ("DB_USER", user), ("DB_PASSWORD", password)) if not val]
+    user = v.get(uvar, "")
+    password = v.get(pvar, "")
+    missing = [k for k, val in (("DB_HOST", host), (uvar, user), (pvar, password)) if not val]
     if missing:
         stop("These lines are missing or empty in your .env file: " + ", ".join(missing))
     if host.startswith("db.") and host.endswith(".supabase.co"):
@@ -160,6 +188,8 @@ def main():
 
     if psycopg is None:
         print("Skipping the connection test (the psycopg package is not installed here).")
+    elif studio:
+        test_studio_login(psycopg, url, [password, quote(password, safe=""), url])
     else:
         test_login(psycopg, url, [password, quote(password, safe=""), url])
 
@@ -169,7 +199,7 @@ def main():
         print("  " + shown)
         print()
         print("Next: GitHub > your repository > Settings > Secrets and variables > Actions")
-        print("      > New repository secret.  Name: DATABASE_URL   Secret: press Ctrl+V")
+        print("      > New repository secret.  Name: " + ("STUDIO_DB_URL" if studio else "DATABASE_URL") + "   Secret: press Ctrl+V")
     else:
         print("I could not copy it automatically. Here is the address.")
         print("It contains your password, so type  cls  afterwards to clear the screen:")

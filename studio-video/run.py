@@ -11,7 +11,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
-from engine import names, rates, script_gen, voice, render, checks
+from engine import names, rates, script_gen, voice, render, checks, studio_db
 from engine.config import CATEGORY
 
 p = argparse.ArgumentParser()
@@ -40,6 +40,12 @@ if args.skip_if_done:
         or f"videos/{args.category}-{_today_pk()}{suffix}.report.txt"
     if os.path.exists(done_report):
         print(f"skip: {done_report} already exists - an earlier attempt made today's video")
+        sys.exit(0)
+
+if args.require_today:
+    allowed, why = studio_db.may_make()
+    if not allowed:
+        print(f"skip: {why} - no video made")
         sys.exit(0)
 
 engine_name = os.environ.get("VOICE_ENGINE", "edge")
@@ -114,4 +120,5 @@ with open(os.path.splitext(out)[0] + ".report.txt", "w", encoding="utf-8") as f:
     if checker.unverified:
         f.write("to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line\n")
     f.write("checks: " + ("passed" if ok else "FAILED") + "\n")
+studio_db.record_made(out, args.category, day, rs, lines, sample, ok)
 sys.exit(0 if ok else 1)

@@ -42,11 +42,13 @@ jobs:
         id: make
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          STUDIO_DB_URL: ${{ secrets.STUDIO_DB_URL }}
         run: python studio-video/run.py --category "${{ inputs.category }}" --cities "${{ inputs.cities }}"
       - name: Post to Facebook
         if: inputs.facebook != 'none' && steps.make.outputs.video != ''
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          STUDIO_DB_URL: ${{ secrets.STUDIO_DB_URL }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
         run: |
           cd studio-video
@@ -55,6 +57,7 @@ jobs:
         if: inputs.instagram == 'yes' && steps.make.outputs.video != ''
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          STUDIO_DB_URL: ${{ secrets.STUDIO_DB_URL }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: |
           cd studio-video

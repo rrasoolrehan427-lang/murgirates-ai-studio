@@ -25,8 +25,8 @@ on:
         default: farm
 
 env:
-   FACEBOOK: "PUBLISHED"     # PUBLISHED = public, DRAFT = only you see it, off = no posting
-  INSTAGRAM: "on"          # on = post every reel to Instagram too, off = don't
+  FACEBOOK: "PUBLISHED"     # PUBLISHED = public, DRAFT = only you see it, off = no posting
+  INSTAGRAM: "on"           # on = post every reel to Instagram too, off = don't
   FARM_MIN: "50"            # farm video waits until this many of today's rates are in
   MANDI_MIN: "3"
   CITY_MIN: "3"
@@ -71,6 +71,7 @@ jobs:
       - name: Make the videos
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          STUDIO_DB_URL: ${{ secrets.STUDIO_DB_URL }}
         run: |
           cd studio-video
           ok=0
@@ -91,6 +92,7 @@ jobs:
         if: always()
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          STUDIO_DB_URL: ${{ secrets.STUDIO_DB_URL }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: |
