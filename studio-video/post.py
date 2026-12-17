@@ -19,7 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from engine import studio_db
+from engine import studio_db, youtube
 
 GRAPH = "https://graph.facebook.com/v26.0"
 RUPLOAD = "https://rupload.facebook.com/video-upload/v26.0"
@@ -166,20 +166,45 @@ def post_instagram(video, token, ig_user):
     return pub["id"], "published"
 
 
+def yt_title(video, long_video):
+    """A short title in Urdu and English, from the video's report."""
+    base = os.path.splitext(video)[0]
+    report = {}
+    if os.path.exists(base + ".report.txt"):
+        for line in open(base + ".report.txt", encoding="utf-8"):
+            k, _, v = line.partition(":")
+            report[k.strip()] = v.strip()
+    cat = report.get("category") or os.path.basename(video).split("-")[0]
+    day = report.get("rates", "").replace("verified, dated", "").strip()
+    ur, en = TITLE.get(cat, ("آج کے ریٹ", "Today's rates"))
+    title = f"{ur} {day} | {en} Pakistan"
+    return title if long_video else title + " #shorts"
+
+
+MARKERS = {"facebook": ".posted.txt", "instagram": ".posted-instagram.txt",
+           "youtube_shorts": ".posted-youtube.txt", "youtube": ".posted-youtube.txt"}
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--video", required=True)
-    p.add_argument("--platform", default="facebook", choices=["facebook", "instagram"])
+    p.add_argument("--platform", default="facebook",
+                   choices=["facebook", "instagram", "youtube_shorts", "youtube"])
     p.add_argument("--state", default="DRAFT", choices=["DRAFT", "PUBLISHED"],
                    help="Facebook only; Instagram has no drafts, so it always publishes")
     args = p.parse_args()
     name = args.platform
+    is_yt = name.startswith("youtube")
 
-    token = os.environ.get("FB_PAGE_TOKEN", "").strip()
-    target = os.environ.get("FB_PAGE_ID" if name == "facebook" else "IG_USER_ID", "").strip()
-    if not token or not target:
+    if is_yt:
+        token, target = ("yes" if youtube.available() else ""), "channel"
+        missing = [] if token else ["YOUTUBE_KEY"]
+    else:
+        token = os.environ.get("FB_PAGE_TOKEN", "").strip()
+        target = os.environ.get("FB_PAGE_ID" if name == "facebook" else "IG_USER_ID", "").strip()
         missing = [s for s, v in (("FB_PAGE_TOKEN", token),
                                   ("FB_PAGE_ID" if name == "facebook" else "IG_USER_ID", target)) if not v]
+    if missing:
         why = "the GitHub secret " + " and ".join(missing) + " is missing"
         say(f"{name}: not posting - {why}")
         if os.path.exists(args.video):
@@ -188,7 +213,7 @@ def main():
     if not os.path.exists(args.video):
         say(f"{name}: {args.video} was not made today - nothing to post")
         return 0
-    marker = os.path.splitext(args.video)[0] + (".posted.txt" if name == "facebook" else ".posted-instagram.txt")
+    marker = os.path.splitext(args.video)[0] + MARKERS[name]
     if os.path.exists(marker):
         say(f"{name}: already posted ({marker}) - not posting twice")
         return 0
@@ -196,8 +221,9 @@ def main():
         say(f"{name}: this is a SAMPLE video - sample numbers are never posted")
         return 0
     secs = duration_of(args.video)
-    if not 3 <= secs <= 90:
-        say(f"{name}: video is {secs:.0f}s; reels must be 3-90s - not posting this one")
+    longest = {"facebook": 90, "instagram": 90, "youtube_shorts": 180}.get(name)
+    if secs < 3 or (longest and secs > longest):
+        say(f"{name}: video is {secs:.0f}s; {name} allows 3-{longest}s - not posting this one")
         return 0
 
     allowed, why = studio_db.may_post(name)
@@ -210,14 +236,23 @@ def main():
     try:
         if name == "facebook":
             vid, how = post_facebook(args.video, args.state, token, target)
-        else:
+            url = f"https://www.facebook.com/reel/{vid}"
+        elif name == "instagram":
             vid, how = post_instagram(args.video, token, target)
+            url = None
+        else:
+            text = caption(args.video, name)
+            tags = [w for w in text.split() if w.startswith("#")]
+            cat = os.path.basename(args.video).split("-")[0]
+            vid, url, shown = youtube.upload(args.video, yt_title(args.video, name == "youtube"), text, tags,
+                                             cat, long_video=(name == "youtube"),
+                                             privacy=os.environ.get("YOUTUBE_PRIVACY", "public"))
+            how = f"uploaded, YouTube shows it as {shown}"
     except SystemExit as e:
         studio_db.record_posted(args.video, name, None, None, error=str(e))
         raise
-    url = f"https://www.facebook.com/reel/{vid}" if name == "facebook" else None
     studio_db.record_posted(args.video, name, vid, url)
-    say(f"{name}: done - id {vid}, {how}")
+    say(f"{name}: done - id {vid}, {how}" + (f" - {url}" if url else ""))
     with open(marker, "w", encoding="utf-8") as f:
         f.write(f"posted to {name} {target}\nid: {vid}\n{how}\n"
                 f"time: {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}\n")
