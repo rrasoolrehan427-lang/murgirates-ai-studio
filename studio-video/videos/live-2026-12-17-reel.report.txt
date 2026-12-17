@@ -1,0 +1,10 @@
+MurgiRates video report
+video: videos/live-2026-12-17-reel.mp4
+category: live
+rates: verified, dated 2026-12-17
+made: 2026-12-17 20:46 (Pakistan time)
+in the video (11): سیالکوٹ / نارووال 363, فیصل آباد 343, گھوٹکی 350, لاہور 358, ملتان 320, سیالکوٹ نارووال 363, ایبٹ آباد 365, بٹگرام 380, گڑھی حبیب اللہ 375, مانسہرہ 370, ہری پور 365
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (1): ساہیوال و چیچہ وطنی
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
