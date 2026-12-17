@@ -38,6 +38,12 @@ env:
 permissions:
   contents: write
 
+# Only one run at a time: a late run and an on-time run never make or post the same
+# video together. The second one starts after the first has saved its records.
+concurrency:
+  group: daily-videos
+  cancel-in-progress: false
+
 jobs:
   video:
     runs-on: ubuntu-latest

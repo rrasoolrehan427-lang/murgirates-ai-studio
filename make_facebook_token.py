@@ -116,24 +116,29 @@ def main():
     SECRETS.append(long_user)
 
     print("Finding your Pages...")
-    pages = get("/me/accounts", {"fields": "id,name,access_token,tasks", "access_token": long_user}).get("data", [])
-    pages = [p for p in pages if p.get("access_token")]
-    if not pages:
-        stop("no Pages found. In the Graph API Explorer, make sure you ticked your Page "
-             "when Facebook asked which Pages to allow, then make a new token.")
+    raw = get("/me/accounts", {"fields": "id,name,access_token,tasks", "access_token": long_user}).get("data", [])
+    pages = [p for p in raw if p.get("access_token")]
     for p in pages:
         SECRETS.append(p["access_token"])
-    if len(pages) == 1:
-        page = pages[0]
-    else:
-        print("\nYour Pages:")
-        for i, p in enumerate(pages, 1):
-            print(f"  {i}. {p.get('name')}")
-        pick = input("Type the number of the MurgiRates Page, then press Enter: ").strip()
-        if not pick.isdigit() or not 1 <= int(pick) <= len(pages):
-            stop("that number is not in the list.")
+    print("\nYour Pages:")
+    for i, p in enumerate(pages, 1):
+        print(f"  {i}. {p.get('name')}")
+    if not pages:
+        print("  (Facebook listed none)")
+    pick = input("Type the number of the MurgiRates Page.\n"
+                 "If it is NOT in the list, paste its Page ID instead. Then press Enter: ").strip()
+    if pick.isdigit() and 1 <= int(pick) <= len(pages):
         page = pages[int(pick) - 1]
-    if "CREATE_CONTENT" not in (page.get("tasks") or []):
+    elif pick.isdigit() and len(pick) >= 8:
+        print("Fetching that Page directly...")
+        page = get("/" + pick, {"fields": "id,name,access_token", "access_token": long_user})
+        if not page.get("access_token"):
+            stop("Facebook did not give a key for that Page. In Facebook settings > Business integrations > "
+                 "Murgi Rate Pakistan, make sure the Page is ticked, then make a new token.")
+        SECRETS.append(page["access_token"])
+    else:
+        stop("that is not a number from the list or a Page ID.")
+    if page.get("tasks") and "CREATE_CONTENT" not in page["tasks"]:
         stop(f"you cannot post on '{page.get('name')}' with this account (no content permission).")
 
     print("Checking the Page key...")

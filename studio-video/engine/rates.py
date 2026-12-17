@@ -3,7 +3,10 @@
 import os
 from dataclasses import dataclass
 
+import re
+
 from . import guard
+from .names import norm as names_norm
 from .config import is_urdu
 
 
@@ -60,7 +63,9 @@ def fetch(category: str, limit: int, can_speak=None):
         rows = cur.fetchall()
     seen, usable = set(), []
     for city, value, unit, _ in rows:
-        key = city.strip().lower()
+        # "سیالکوٹ / نارووال" and "سیالکوٹ نارووال" are the same place: compare names
+        # without punctuation, extra spaces or Arabic-vs-Urdu letter differences.
+        key = re.sub(r"[\s/\\,\u060C\-()\[\].]+", " ", names_norm(city)).strip()
         if key in seen:
             continue
         seen.add(key)

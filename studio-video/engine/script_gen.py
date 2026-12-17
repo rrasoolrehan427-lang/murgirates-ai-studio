@@ -1,4 +1,6 @@
 """Turns the rates into the spoken lines and the board entries."""
+import re
+
 from .config import CATEGORY, CITY_UR, INTRO_SPEED, OUTRO_MORE_UR, OUTRO_UR, city_key, is_urdu
 from .urdu_numbers import urdu_number
 
@@ -12,7 +14,9 @@ def can_speak(city: str) -> bool:
 
 
 def _ur(city):
-    return city if is_urdu(city) else CITY_UR.get(city_key(city), city)
+    """The spoken form of a city. A slash is not read aloud: "A / B" becomes "A، B"."""
+    name = city if is_urdu(city) else CITY_UR.get(city_key(city), city)
+    return re.sub(r"\s*[/\\]\s*", "، ", name).strip("، ")
 
 
 def _join_ur(names):
