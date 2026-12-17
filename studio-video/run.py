@@ -23,6 +23,8 @@ p.add_argument("--require-today", action="store_true",
 p.add_argument("--min-rates", type=int, default=0,
                help="skip quietly unless at least this many of today's rates pass all checks")
 p.add_argument("--tag", default="", help="word added to the video's file name, e.g. reel or full")
+p.add_argument("--fit-reel", action="store_true",
+               help="speak as many cities as fit in the reel time limit set on the dashboard's Platforms page")
 p.add_argument("--skip-if-done", action="store_true",
                help="skip quietly when this video's report already exists (an earlier attempt made it)")
 args = p.parse_args()
@@ -78,13 +80,23 @@ if rates.HELD:
           + ", ".join(f"{r.city} {r.value}" for r in rates.HELD))
 if checker.map_trouble:
     print("NOTE: the map service could not be reached for some names; they will be tried again next run")
-truncated = rates.USABLE_TOTAL > len(rs)
-lines, entries = script_gen.build(args.category, rs, truncated=truncated)
-if truncated:
-    print(f"note: {len(rs)} of {rates.USABLE_TOTAL} usable rates in this video; the outro points to the full video")
 work = "work"
-timed, duration, wav = voice.assemble(lines, work, engine_name)
-print(f"voice: {duration:.1f}s in {len(timed)} lines ({engine_name})")
+limit = studio_db.reel_seconds() if args.fit_reel else None
+target = (limit - 4) if limit else None   # a few seconds of room for the ending
+while True:
+    truncated = rates.USABLE_TOTAL > len(rs)
+    lines, entries = script_gen.build(args.category, rs, truncated=truncated)
+    timed, duration, wav = voice.assemble(lines, work, engine_name)
+    if not target or duration <= target or len(rs) <= 1:
+        break
+    # too long: drop cities in proportion to the overrun, then try again (voices are cached)
+    per = duration / max(len(lines), 1)
+    drop = max(1, int((duration - target) / per) + 1)
+    print(f"fit: {duration:.1f}s is over the {limit}s reel limit - speaking {len(rs) - drop} cities instead of {len(rs)}")
+    rs = rs[:max(1, len(rs) - drop)]
+if truncated:
+    print(f"note: {len(rs)} of {rates.USABLE_TOTAL} usable rates in this video; the outro points to murgirate.pk")
+print(f"voice: {duration:.1f}s in {len(timed)} lines ({engine_name})" + (f" - reel limit {limit}s" if limit else ""))
 out = args.out or f"videos/{args.category}-{day}{suffix}.mp4"
 os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
 render.render(args.category, CATEGORY[args.category], timed, duration, entries, wav, out, work, sample, day)
@@ -111,7 +123,7 @@ with open(os.path.splitext(out)[0] + ".report.txt", "w", encoding="utf-8") as f:
     f.write(f"made: {stamp}\n")
     f.write(f"in the video ({len(rs)}): " + ", ".join(f"{r.city} {r.value}" for r in rs) + "\n")
     if truncated:
-        f.write(f"this video carries {len(rs)} of {rates.USABLE_TOTAL} usable rates today; the outro points to the full video\n")
+        f.write(f"this video carries {len(rs)} of {rates.USABLE_TOTAL} usable rates today; the outro points to murgirate.pk\n")
     f.write(f"left out, not readable as Urdu ({len(unreadable)}): " + (", ".join(unreadable) or "none") + "\n")
     f.write(f"left out, not confirmed as real places ({len(checker.unverified)}): " + (", ".join(checker.unverified) or "none") + "\n")
     if rates.HELD:

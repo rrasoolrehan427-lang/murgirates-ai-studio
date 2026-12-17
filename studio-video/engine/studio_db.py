@@ -197,3 +197,15 @@ def record_posted(video_path, platform, post_id, url, error=None):
 
 def record_skipped(video_path, platform, reason):
     log(f"Not posted to {platform}: {os.path.basename(video_path)} - {reason}", "warn", job_id_for(video_path))
+
+
+def reel_seconds(platforms=("facebook", "instagram"), default=90):
+    """The longest a reel may be: the smallest time limit among the switched-on platforms
+    on the dashboard's Platforms page. Without the dashboard, the default (90 seconds)."""
+    if not enabled():
+        return default
+    rows = _rows("select max_seconds from public.studio_platforms where enabled and platform = any(%s) "
+                 "and max_seconds is not null", (list(platforms),))
+    if not rows:
+        return default
+    return min(r[0] for r in rows)

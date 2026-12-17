@@ -31,7 +31,7 @@ env:
   FARM_MIN: "10"            # farm video waits until this many of today's rates are in
   MANDI_MIN: "3"
   CITY_MIN: "3"
-  REEL_CITIES: "25"         # cities in a Facebook reel (keeps it under 90 seconds)
+  REEL_CITIES: "60"         # most cities a reel may try; it is then cut to fit the time limit on the dashboard's Platforms page
   GUARD_GAP: "70"           # number guard: rupees a rate may differ in a short list
   GUARD_PCT: "0.20"         # ... or this share of the middle rate, whichever is bigger
   GUARD_MIN_SPREAD: "30"    # number guard for long lists (see engine/guard.py)
@@ -79,13 +79,13 @@ jobs:
           make() { python run.py --require-today --skip-if-done "$@" || ok=1; }
           case "${{ steps.pick.outputs.group }}" in
             farm)
-              make --category farm --cities "$REEL_CITIES" --tag reel --min-rates "$FARM_MIN"
+              make --category farm --cities "$REEL_CITIES" --fit-reel --tag reel --min-rates "$FARM_MIN"
               make --category farm --cities 0 --tag full --min-rates "$FARM_MIN" ;;
             mandi)
-              make --category mandi --cities "$REEL_CITIES" --tag reel --min-rates "$MANDI_MIN" ;;
+              make --category mandi --cities "$REEL_CITIES" --fit-reel --tag reel --min-rates "$MANDI_MIN" ;;
             city)
               for c in meat live egg; do
-                make --category "$c" --cities "$REEL_CITIES" --tag reel --min-rates "$CITY_MIN"
+                make --category "$c" --cities "$REEL_CITIES" --fit-reel --tag reel --min-rates "$CITY_MIN"
               done ;;
           esac
           exit $ok
