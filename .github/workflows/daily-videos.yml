@@ -28,7 +28,7 @@ env:
   FACEBOOK: "PUBLISHED"     # PUBLISHED = public, DRAFT = only you see it, off = no posting
   INSTAGRAM: "on"           # on = post every reel to Instagram too, off = don't
   RATE_SOURCES: "poultryhub,ppr"   # only rates from Poultry Hub (poultryhub) and Pakistan Poultry Rates (ppr)
-  FARM_MIN: "50"            # farm video waits until this many of today's rates are in
+  FARM_MIN: "15"            # farm video waits until this many of today's rates are in
   MANDI_MIN: "3"
   CITY_MIN: "3"
   REEL_CITIES: "25"         # cities in a Facebook reel (keeps it under 90 seconds)
