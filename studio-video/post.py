@@ -178,8 +178,12 @@ def main():
     token = os.environ.get("FB_PAGE_TOKEN", "").strip()
     target = os.environ.get("FB_PAGE_ID" if name == "facebook" else "IG_USER_ID", "").strip()
     if not token or not target:
-        need = "FB_PAGE_TOKEN / FB_PAGE_ID" if name == "facebook" else "FB_PAGE_TOKEN / IG_USER_ID"
-        say(f"{name}: no {need} secrets - not posting")
+        missing = [s for s, v in (("FB_PAGE_TOKEN", token),
+                                  ("FB_PAGE_ID" if name == "facebook" else "IG_USER_ID", target)) if not v]
+        why = "the GitHub secret " + " and ".join(missing) + " is missing"
+        say(f"{name}: not posting - {why}")
+        if os.path.exists(args.video):
+            studio_db.record_skipped(args.video, name, why)
         return 0
     if not os.path.exists(args.video):
         say(f"{name}: {args.video} was not made today - nothing to post")

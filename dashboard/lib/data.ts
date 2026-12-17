@@ -117,7 +117,7 @@ export async function getOverview(): Promise<Overview> {
     ),
     queryStudio<LogRow>(
       `select id::text, level, message, job_id::text, created_at::text
-       from public.studio_logs order by id desc limit 6`,
+       from public.studio_logs order by created_at desc limit 6`,
     ),
   ]);
   const active = ["scripting", "voicing", "rendering", "publishing"];
@@ -193,6 +193,6 @@ export async function getLogs(): Promise<LogRow[]> {
   await requireAuth();
   return queryStudio<LogRow>(
     `select id::text, level, message, job_id::text, created_at::text
-     from public.studio_logs order by id desc limit 200`,
+     from public.studio_logs order by created_at desc limit 200`,
   );
 }
