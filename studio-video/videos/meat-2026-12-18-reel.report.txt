@@ -1,0 +1,11 @@
+MurgiRates video report
+video: videos/meat-2026-12-18-reel.mp4
+category: meat
+rates: verified, dated 2026-12-18
+sources: only poultryhub, ppr (0 rates from other sources left out)
+made: 2026-12-18 20:44 (Pakistan time)
+in the video (5): سیالکوٹ / نارووال 537, ملتان 458, فیصل آباد 490, گھوٹکی 510, لاہور 512
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (1): ساہیوال و چیچہ وطنی
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
