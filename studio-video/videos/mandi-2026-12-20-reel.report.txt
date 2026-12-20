@@ -1,0 +1,11 @@
+MurgiRates video report
+video: videos/mandi-2026-12-20-reel.mp4
+category: mandi
+rates: verified, dated 2026-12-20
+sources: only poultryhub, ppr (2 rates from other sources left out)
+made: 2026-12-20 19:23 (Pakistan time)
+in the video (5): پشاور 385, ساہیوال 330, سرگودھا 320, گوجرانوالہ 340, ملتان 324
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (1): ٹولنٹن منڈی
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
