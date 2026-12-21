@@ -1,0 +1,10 @@
+MurgiRates video report
+video: videos/live-2026-12-21-reel.mp4
+category: live
+rates: verified, dated 2026-12-21
+sources: only poultryhub, ppr (0 rates from other sources left out)
+made: 2026-12-21 23:53 (Pakistan time)
+in the video (3): فیصل آباد 343, لاہور 363, ملتان 344
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (0): none
+checks: passed
