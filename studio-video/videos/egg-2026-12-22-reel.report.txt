@@ -1,0 +1,10 @@
+MurgiRates video report
+video: videos/egg-2026-12-22-reel.mp4
+category: egg
+rates: verified, dated 2026-12-22
+sources: only poultryhub, ppr (2 rates from other sources left out)
+made: 2026-12-22 21:41 (Pakistan time)
+in the video (3): فیصل آباد 9000, پنجاب 9000, کراچی 9300
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (0): none
+checks: passed
