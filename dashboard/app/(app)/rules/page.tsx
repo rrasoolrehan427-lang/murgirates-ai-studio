@@ -3,6 +3,8 @@ import { Card, PageTitle } from "@/components/ui";
 import { getCategoryRules, type RuleView } from "@/lib/rules";
 import { estimateLength, formatSeconds } from "@/lib/rules-math";
 import { getGuestSecondsByCategory } from "@/lib/guests";
+import { getVideoTypes } from "@/lib/video-types";
+import { VideoTypesCard } from "@/components/video-types-card";
 
 export const dynamic = "force-dynamic";
 
@@ -195,9 +197,10 @@ function CategoryCard({ view, platformMax, guestSeconds }: { view: RuleView; pla
 
 export default async function RulesPage({ searchParams }: PageProps<"/rules">) {
   const params = await searchParams;
-  const [{ tableReady, platformMax, views }, guestSeconds] = await Promise.all([
+  const [{ tableReady, platformMax, views }, guestSeconds, videoTypes] = await Promise.all([
     getCategoryRules(),
     getGuestSecondsByCategory(),
+    getVideoTypes(),
   ]);
   const saved = typeof params.saved === "string" ? params.saved : null;
   const error = typeof params.error === "string" ? params.error : null;
@@ -211,18 +214,24 @@ export default async function RulesPage({ searchParams }: PageProps<"/rules">) {
 
       {saved ? (
         <p className="mb-4 rounded-lg bg-emerald-100 px-4 py-2 text-sm text-emerald-900">
-          Saved{saved !== "platform" ? ` (${saved})` : " the Facebook length limit"}.
+          {saved === "types"
+            ? "Saved where each video type is posted, and its tags. This counts from the next video."
+            : `Saved${saved !== "platform" ? ` (${saved})` : " the Facebook length limit"}.`}
         </p>
       ) : null}
       {error ? (
         <p className="mb-4 rounded-lg bg-red-100 px-4 py-2 text-sm text-red-900">
           {error === "platform"
             ? "The length limit must be a whole number from 15 to 600. Nothing was saved."
+            : error.startsWith("types-")
+            ? `The tags for "${error.slice(6)}" are not valid: at most 30 tags, each at most 50 letters. Nothing was saved.`
             : `Those values are not valid${
                 error !== "category" ? ` for "${error}"` : ""
               }. Check that every box is filled and the latest time is after the planned time. Nothing was saved.`}
         </p>
       ) : null}
+
+      <VideoTypesCard {...videoTypes} />
 
       {!tableReady ? (
         <Card title="One setup step is missing">

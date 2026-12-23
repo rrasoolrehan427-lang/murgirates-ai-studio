@@ -3,3 +3,4 @@ output/
 venv/
 node_modules/
 __pycache__/
+client_secret_*.json

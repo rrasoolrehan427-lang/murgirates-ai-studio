@@ -5,6 +5,8 @@ import { LANGUAGE_LABEL, toHashtag } from "@/lib/custom-math";
 
 export const dynamic = "force-dynamic";
 
+const POSTING_WORKS = new Set(["facebook", "instagram", "youtube_shorts", "youtube"]);
+
 const input =
   "rounded-lg border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200";
 
@@ -77,9 +79,9 @@ export default async function KeywordsPage({ searchParams }: PageProps<"/keyword
         <div className="max-w-3xl space-y-6">
           <Card title="Platforms">
             <p className="mb-3 text-sm text-zinc-600">
-              Posting works for Facebook only today. Instagram and YouTube are prepared so your keywords
-              are ready when you add them. The hashtag limits are cautious starting values; check each
-              platform&apos;s current rules before relying on them.
+              Posting works for Facebook, Instagram, YouTube Shorts and YouTube long videos. TikTok
+              and X are not built yet. Instagram allows only 5 hashtags on a reel, so the studio never
+              puts more there. Which video types go to which platform is chosen on the Video Rules page.
             </p>
             <div className="space-y-3">
               {platforms.map((p) => (
@@ -92,7 +94,7 @@ export default async function KeywordsPage({ searchParams }: PageProps<"/keyword
                   <div className="w-28 font-medium">
                     {p.label}
                     <div className="text-xs font-normal text-zinc-500">
-                      {p.posting_ready ? "posting works" : "posting not built yet"}
+                      {p.posting_ready || POSTING_WORKS.has(p.platform) ? "posting works" : "posting not built yet"}
                     </div>
                     <div className="text-xs font-normal text-zinc-500">
                       {p.max_seconds ? `videos up to ${p.max_seconds} s` : "no time limit"}

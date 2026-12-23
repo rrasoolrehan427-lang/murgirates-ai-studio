@@ -51,20 +51,58 @@ def say(text):
     print(text, flush=True)
 
 
+class PostError(SystemExit):
+    """A refusal from Facebook/Instagram. transient=True means "try again later" (a busy
+    server, a network hiccup, a rate limit), not a problem with the video or the key."""
+    def __init__(self, message, transient=False):
+        super().__init__(message)
+        self.transient = transient
+
+
+# Meta's error codes that mean "temporary, try again": unknown/service errors and rate limits.
+TRANSIENT_CODES = {-2, -1, 1, 2, 4, 17, 32, 341, 613, 9007}
+STEP_WAITS = (30, 90)        # seconds to wait before the 2nd and 3rd try of one step
+
+
+def _explain(e):
+    """(message, transient) from a failed HTTP answer."""
+    raw = b""
+    try:
+        raw = e.read() or b""
+        body = json.loads(raw)
+    except Exception:
+        body = {}
+    err = body.get("error") if isinstance(body.get("error"), dict) else {}
+    dbg = body.get("debug_info") if isinstance(body.get("debug_info"), dict) else {}   # upload servers
+    msg = err.get("error_user_msg") or err.get("message") or dbg.get("message") or ""
+    if err.get("code") is not None:
+        msg += f" (code {err.get('code')}" + (f", subcode {err['error_subcode']}" if err.get("error_subcode") else "") + ")"
+    if not msg:
+        msg = f"HTTP {e.code} with no explanation" + (f": {raw[:200].decode('utf-8', 'replace')}" if raw else "")
+    transient = bool(err.get("is_transient") or dbg.get("retriable") or e.code >= 500
+                     or err.get("code") in TRANSIENT_CODES or not (err or dbg))
+    return msg, transient
+
+
 def call(method, url, params=None, headers=None, body=None):
+    """One request to Facebook/Instagram. A temporary failure is tried again (3 tries in all),
+    always for the same upload, so a retry can never make a second post."""
     if params:
         url = url + "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
-    try:
-        with urllib.request.urlopen(req, timeout=300) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:
+    for attempt in range(len(STEP_WAITS) + 1):
+        req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
         try:
-            err = json.load(e).get("error", {})
-            msg = err.get("message", "") + (f" (code {err.get('code')})" if err.get("code") else "")
-        except Exception:
-            msg = str(e)
-        raise SystemExit(f"Facebook said: {msg}")
+            with urllib.request.urlopen(req, timeout=300) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            msg, transient = _explain(e)
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            msg, transient = f"network problem: {getattr(e, 'reason', e)}", True
+        if not transient or attempt == len(STEP_WAITS):
+            raise PostError(f"Facebook/Instagram said: {msg}", transient)
+        wait = STEP_WAITS[attempt]
+        say(f"   temporary problem ({msg}) - trying the same step again in {wait} s")
+        time.sleep(wait)
 
 
 def duration_of(path):
@@ -73,15 +111,25 @@ def duration_of(path):
     return float(out.stdout.strip() or 0)
 
 
-def caption(video, platform="facebook"):
-    """Builds the caption from the video's report file (category, date, cities)."""
+def report_of(video):
     base = os.path.splitext(video)[0]
     report = {}
     if os.path.exists(base + ".report.txt"):
         for line in open(base + ".report.txt", encoding="utf-8"):
             k, _, v = line.partition(":")
             report[k.strip()] = v.strip()
-    cat = report.get("category") or os.path.basename(video).split("-")[0]
+    return report
+
+
+def category_of(video):
+    """farm, mandi, meat, live, egg or supply."""
+    return report_of(video).get("category") or os.path.basename(video).split("-")[0]
+
+
+def caption(video, platform="facebook"):
+    """Builds the caption from the video's report file (category, date, cities)."""
+    report = report_of(video)
+    cat = category_of(video)
     day = report.get("rates", "").replace("verified, dated", "").strip()
     ur, en = TITLE.get(cat, ("آج کے ریٹ", "Today's rates"))
     lines = [f"{ur} - {day}" if day else ur,
@@ -93,7 +141,7 @@ def caption(video, platform="facebook"):
              "Full list for every city: murgirate.pk" + (" - link in bio" if platform == "instagram" else ""),
              "",
              f"#MurgiRates {TAGS.get(cat, '')} #Pakistan #PoultryRates".strip()]
-    mine = studio_db.hashtags(platform, "\n".join(lines))
+    mine = studio_db.hashtags(platform, "\n".join(lines), cat)
     if mine is not None:                 # the dashboard's Keywords page decides the hashtags
         lines[-1] = " ".join(mine)
         if not mine:
@@ -106,75 +154,90 @@ def post_facebook(video, state, token, page):
     start = call("POST", f"{GRAPH}/{page}/video_reels", {"upload_phase": "start", "access_token": token})
     vid = start.get("video_id")
     if not vid:
-        raise SystemExit("Facebook did not start an upload session")
+        raise PostError("Facebook did not start an upload session", transient=True)
     with open(video, "rb") as f:
         data = f.read()
     up = call("POST", f"{RUPLOAD}/{vid}", headers={
         "Authorization": f"OAuth {token}", "offset": "0", "file_size": str(size),
         "Content-Type": "application/octet-stream"}, body=data)
     if not up.get("success"):
-        raise SystemExit(f"upload was not accepted: {up}")
+        raise PostError(f"upload was not accepted: {up}", transient=True)
     fin = call("POST", f"{GRAPH}/{page}/video_reels", {
         "access_token": token, "video_id": vid, "upload_phase": "finish",
         "video_state": state, "description": caption(video, "facebook")})
     if not fin.get("success"):
-        raise SystemExit(f"finish was not accepted: {fin}")
+        raise PostError(f"finish was not accepted: {fin}")
     # Wait until Facebook has processed the video, so a problem shows up here and not later.
+    # The Reel exists from here on, so nothing below ever starts a new upload.
     status = {}
     for _ in range(40):
         time.sleep(15)
-        status = call("GET", f"{GRAPH}/{vid}", {"fields": "status", "access_token": token}).get("status", {})
+        try:
+            status = call("GET", f"{GRAPH}/{vid}", {"fields": "status", "access_token": token}).get("status", {})
+        except PostError as e:
+            if e.transient:
+                continue
+            raise
         vs = status.get("video_status")
         if vs in ("ready", "published") or status.get("publishing_phase", {}).get("status") == "complete":
             break
         if vs == "error" or any(status.get(k, {}).get("status") == "error"
                                 for k in ("uploading_phase", "processing_phase", "publishing_phase")):
-            raise SystemExit(f"Facebook could not process the video: {json.dumps(status)}")
+            raise PostError(f"Facebook could not process the video: {json.dumps(status)}")
     return vid, f"state {state}, status {status.get('video_status', '?')}"
 
 
-def post_instagram(video, token, ig_user):
+def _ig_container(video, token, ig_user):
+    """Uploads the video to a new Instagram container and waits until Instagram has
+    processed it. Nothing is public yet at this point. Returns the container id."""
     size = os.path.getsize(video)
     box = call("POST", f"{GRAPH}/{ig_user}/media", {
         "media_type": "REELS", "upload_type": "resumable", "share_to_feed": "true",
         "caption": caption(video, "instagram"), "access_token": token})
     cid = box.get("id")
     if not cid:
-        raise SystemExit("Instagram did not create a media container")
+        raise PostError("Instagram did not create a media container", transient=True)
     with open(video, "rb") as f:
         data = f.read()
     up = call("POST", f"{IG_RUPLOAD}/{cid}", headers={
         "Authorization": f"OAuth {token}", "offset": "0", "file_size": str(size),
         "Content-Type": "application/octet-stream"}, body=data)
     if not up.get("success"):
-        raise SystemExit(f"Instagram upload was not accepted: {up}")
+        raise PostError(f"Instagram upload was not accepted: {up}", transient=True)
     # Instagram must finish processing the video before it can be published.
-    code = ""
     for _ in range(40):
         time.sleep(15)
         st = call("GET", f"{GRAPH}/{cid}", {"fields": "status_code,status", "access_token": token})
         code = st.get("status_code", "")
         if code == "FINISHED":
-            break
+            return cid
         if code in ("ERROR", "EXPIRED"):
-            raise SystemExit(f"Instagram could not process the video: {st.get('status', code)}")
-    if code != "FINISHED":
-        raise SystemExit("Instagram was still processing the video after 10 minutes; it will be tried next run")
+            raise PostError(f"Instagram could not process the video: {st.get('status', code)}", transient=True)
+    raise PostError("Instagram was still processing the video after 10 minutes", transient=True)
+
+
+def post_instagram(video, token, ig_user):
+    # Nothing is public until media_publish, so a failed upload can safely start again
+    # with a fresh container (once).
+    for attempt in (1, 2):
+        try:
+            cid = _ig_container(video, token, ig_user)
+            break
+        except PostError as e:
+            if not e.transient or attempt == 2:
+                raise
+            say(f"   Instagram upload failed ({e}) - starting the upload again in 60 s")
+            time.sleep(60)
     pub = call("POST", f"{GRAPH}/{ig_user}/media_publish", {"creation_id": cid, "access_token": token})
     if not pub.get("id"):
-        raise SystemExit(f"Instagram did not publish: {pub}")
+        raise PostError(f"Instagram did not publish: {pub}")
     return pub["id"], "published"
 
 
 def yt_title(video, long_video):
     """A short title in Urdu and English, from the video's report."""
-    base = os.path.splitext(video)[0]
-    report = {}
-    if os.path.exists(base + ".report.txt"):
-        for line in open(base + ".report.txt", encoding="utf-8"):
-            k, _, v = line.partition(":")
-            report[k.strip()] = v.strip()
-    cat = report.get("category") or os.path.basename(video).split("-")[0]
+    report = report_of(video)
+    cat = category_of(video)
     day = report.get("rates", "").replace("verified, dated", "").strip()
     ur, en = TITLE.get(cat, ("آج کے ریٹ", "Today's rates"))
     title = f"{ur} {day} | {en} Pakistan"
@@ -231,6 +294,11 @@ def main():
         say(f"{name}: not posting - {why}")
         studio_db.record_skipped(args.video, name, why)
         return 0
+    allowed, why = studio_db.type_allows(category_of(args.video), name)
+    if not allowed:                      # your choice on the Video Rules page, not a problem
+        say(f"{name}: not posting - {why}")
+        studio_db.record_skipped(args.video, name, why, level="info")
+        return 0
 
     say(f"{name}: uploading {os.path.basename(args.video)} ({secs:.0f}s, {os.path.getsize(args.video) // 1024} KB)")
     try:
@@ -243,7 +311,7 @@ def main():
         else:
             text = caption(args.video, name)
             tags = [w for w in text.split() if w.startswith("#")]
-            cat = os.path.basename(args.video).split("-")[0]
+            cat = category_of(args.video)
             vid, url, shown = youtube.upload(args.video, yt_title(args.video, name == "youtube"), text, tags,
                                              cat, long_video=(name == "youtube"),
                                              privacy=os.environ.get("YOUTUBE_PRIVACY", "public"))

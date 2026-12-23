@@ -1,7 +1,8 @@
 """The link between the video engine and the dashboard (murgirates-ai-studio.vercel.app).
 
 It READS the dashboard's switches (Paused, Auto-publish, Daily video limit, Quiet hours),
-the Platforms page (on/off and max hashtags per platform) and the Keywords page.
+the Platforms page (on/off and max hashtags per platform), the Keywords page, and the
+Video Rules page (which platforms each video type goes to, and its own tags).
 It WRITES what happened, so the dashboard's Overview, Queue, Published and Logs pages
 show every video the engine makes and posts.
 
@@ -108,9 +109,42 @@ def may_post(platform):
     return True, ""
 
 
-def hashtags(platform, text):
-    """Hashtags from the dashboard's Keywords page, in the same order the dashboard uses:
-    brand keywords first, then keywords that appear in the text, then general ones.
+# Instagram allows at most 5 hashtags on a reel (its own rule since December 2025),
+# so the studio never puts more there, whatever the dashboard says.
+HARD_MAX_HASHTAGS = {"instagram": 5}
+
+
+def video_type(cat):
+    """This video type's line on the dashboard's Video Rules page ("Where each video type is
+    posted"): {"facebook": True, "instagram": False, ..., "tags": ["#FarmRate", ...]}.
+    None when the dashboard is not connected or nothing was saved for this type yet."""
+    if not enabled() or not cat:
+        return None
+    s = settings()
+    v = (s or {}).get("video_types") or {}
+    v = v.get(cat) if isinstance(v, dict) else None
+    return v if isinstance(v, dict) else None
+
+
+def type_allows(cat, platform):
+    """(True, '') or (False, reason): is this video type ticked for this platform on the
+    Video Rules page? A type that was never saved there goes everywhere (as before)."""
+    v = video_type(cat)
+    if v is None or v.get(platform, True) is not False:
+        return True, ""
+    return False, f"{cat} videos are not ticked for {platform} on the dashboard's Video Rules page"
+
+
+def _tag(word):
+    word = word.strip()
+    return word if word.startswith("#") else "#" + "_".join(word.split())
+
+
+def hashtags(platform, text, cat=None):
+    """Hashtags for one post, in this order: the tags typed for this video type on the
+    Video Rules page, then the Keywords page (brand keywords, keywords that appear in the
+    text, general ones). Cut to the platform's "Most hashtags" on the Platforms page, and
+    never more than the platform itself accepts (Instagram: 5).
     Returns None when the dashboard is not connected (the engine then uses its own)."""
     if not enabled():
         return None
@@ -119,6 +153,7 @@ def hashtags(platform, text):
     if lim is None or kws is None:
         return None
     limit = lim[0][0] if lim else 5
+    limit = min(limit, HARD_MAX_HASHTAGS.get(platform, limit))
     flat = text.lower().replace(" ", "")
     scored = []
     for kw, lang, topic in kws:
@@ -131,11 +166,12 @@ def hashtags(platform, text):
             score = 10
         else:
             continue
-        tag = word if word.startswith("#") else "#" + "_".join(word.split())
-        scored.append((-score, lang != "ur", tag))
-    out = []
-    for _, _, tag in sorted(scored):
-        if tag not in out:
+        scored.append((-score, lang != "ur", _tag(word)))
+    own = [_tag(t) for t in (video_type(cat) or {}).get("tags") or [] if isinstance(t, str) and t.strip("# ")]
+    out, seen = [], set()
+    for tag in own + [t for _, _, t in sorted(scored)]:
+        if tag.lower() not in seen:
+            seen.add(tag.lower())
             out.append(tag)
     return out[:max(0, limit)]
 
@@ -190,13 +226,16 @@ def record_posted(video_path, platform, post_id, url, error=None):
           (job, platform, status, post_id, url, error))
     if not error:
         _rows("update public.studio_jobs set status = 'published', updated_at = now() where id = %s", (job,))
+        # The Platforms page then shows "posting works" for this platform.
+        _rows("update public.studio_platforms set posting_ready = true where platform = %s and not posting_ready",
+              (platform,))
     name = os.path.basename(video_path)
     log(f"Posted to {platform}: {name}" if not error else f"Posting to {platform} failed: {name} - {error}",
         "info" if not error else "error", job)
 
 
-def record_skipped(video_path, platform, reason):
-    log(f"Not posted to {platform}: {os.path.basename(video_path)} - {reason}", "warn", job_id_for(video_path))
+def record_skipped(video_path, platform, reason, level="warn"):
+    log(f"Not posted to {platform}: {os.path.basename(video_path)} - {reason}", level, job_id_for(video_path))
 
 
 def reel_seconds(platforms=("facebook", "instagram"), default=90):
