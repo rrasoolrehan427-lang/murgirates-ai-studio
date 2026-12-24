@@ -1,0 +1,10 @@
+MurgiRates video report
+video: videos/mandi-2026-12-24-reel.mp4
+category: mandi
+rates: verified, dated 2026-12-24
+sources: only poultryhub, ppr (5 rates from other sources left out)
+made: 2026-12-24 13:08 (Pakistan time)
+in the video (5): رحیم یار خان 335, ساہیوال 327, کراچی 394, گوجرانوالہ 325, ملتان 325
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (0): none
+checks: passed
