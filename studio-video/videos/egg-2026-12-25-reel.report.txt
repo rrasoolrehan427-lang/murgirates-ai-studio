@@ -1,0 +1,13 @@
+MurgiRates video report
+video: videos/egg-2026-12-25-reel.mp4
+category: egg
+rates: verified, dated 2026-12-25
+sources: only poultryhub, ppr (2 rates from other sources left out)
+made: 2026-12-25 14:08 (Pakistan time)
+in the video (3): لاہور 7980, پنجاب 7980, کراچی 7980
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (1): ساہیوال و چیچہ وطنی
+held back by the number guard - too far from today's other rates (allowed 6384-9576) (1): فیصل آباد 270
+check these on the website; if a number is really right, it will be spoken again once it is in line
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
