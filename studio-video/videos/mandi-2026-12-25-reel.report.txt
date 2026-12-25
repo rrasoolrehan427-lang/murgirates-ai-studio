@@ -1,0 +1,13 @@
+MurgiRates video report
+video: videos/mandi-2026-12-25-reel.mp4
+category: mandi
+rates: verified, dated 2026-12-25
+sources: only poultryhub, ppr (0 rates from other sources left out)
+made: 2026-12-25 13:08 (Pakistan time)
+in the video (8): پشاور 380, رحیم یار خان 340, ساہیوال 327, سرگودھا 310, فیصل آباد 330, گوجرانوالہ 338, لاہور 330, ملتان 338
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (1): ٹولنٹن منڈی
+held back by the number guard - too far from today's other rates (allowed 275-395) (1): کراچی 400
+check these on the website; if a number is really right, it will be spoken again once it is in line
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
