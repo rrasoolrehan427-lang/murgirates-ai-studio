@@ -26,25 +26,47 @@ RUPLOAD = "https://rupload.facebook.com/video-upload/v26.0"
 IG_RUPLOAD = "https://rupload.facebook.com/ig-api-upload/v26.0"
 
 # Caption title per category, in Urdu and English.
+# Everything people read (title, caption, hashtags) is in English; the voice stays Urdu.
 TITLE = {
-    "farm": ("آج کے فارم ریٹ", "Farm rates"),
-    "mandi": ("آج کے منڈی ریٹ", "Mandi rates"),
-    "meat": ("آج چکن شاپ پر مرغی کے گوشت کا ریٹ، فی کلو", "Chicken shop rates per kg"),
-    "live": ("آج زندہ مرغی کا ریٹ، فی کلو", "Live chicken rates per kg"),
-    "egg": ("آج انڈوں کا ریٹ، فی درجن", "Egg rates per dozen"),
-    "supply": ("آج کے سپلائی ریٹ", "Supply rates"),
+    "farm": "Today's Farm Chicken Rates in Pakistan",
+    "mandi": "Today's Mandi Chicken Rates in Pakistan",
+    "meat": "Today's Chicken Meat Rates at Shops, per kg",
+    "live": "Today's Live Chicken Rates in Pakistan, per kg",
+    "egg": "Today's Egg Rates in Pakistan, per dozen",
+    "supply": "Today's Poultry Supply Rates in Pakistan",
+}
+SHORT = {
+    "farm": "Farm Rate", "mandi": "Mandi Rate", "meat": "Chicken Rate per kg",
+    "live": "Live Chicken Rate", "egg": "Egg Rate per dozen", "supply": "Supply Rate",
 }
 # Extra lines under the title for some categories (the voice stays short).
 NOTE = {
-    "meat": ["دکان کا ریٹ منڈی سے تھوڑا زیادہ ہوتا ہے، کیونکہ اس میں مزدوری، صفائی اور گاڑی کا کرایہ شامل ہوتا ہے۔ "
-             "یہ فرق تھوڑا ہی ہونا چاہیے، دُگنا نہیں۔",
-             "Shop rates are a little above the mandi rate because of labour, cleaning and transport - "
+    "meat": ["Shop rates are a little above the mandi rate because of labour, cleaning and transport - "
              "the difference should be small, never double."],
+    "egg": ["Prices are for one dozen (12 eggs). A peti (crate) of 30 dozen costs 30 times this."],
 }
 TAGS = {
     "farm": "#FarmRate", "mandi": "#MandiRate", "meat": "#ChickenRate",
     "live": "#LiveChickenRate", "egg": "#EggRate", "supply": "#PoultrySupply",
 }
+
+
+def _cities_en(report, most=6):
+    """A few of the biggest cities in the video, in English, for the caption."""
+    from engine.config import CITY_UR
+    back = {}
+    for en, ur in CITY_UR.items():
+        back.setdefault(" ".join(ur.split()), en.title())
+    out = []
+    listed = next((v for k, v in report.items() if k.startswith("in the video")), "")
+    for item in listed.split(","):
+        name = item.strip().rsplit(" ", 1)[0].strip()
+        en = back.get(" ".join(name.split())) if name else None
+        if en and en not in out:
+            out.append(en)
+        if len(out) >= most:
+            break
+    return out
 
 
 def say(text):
@@ -127,22 +149,25 @@ def category_of(video):
 
 
 def caption(video, platform="facebook"):
-    """Builds the caption from the video's report file (category, date, cities)."""
+    """Builds the English caption from the video's report file (category, date, cities, part)."""
     report = report_of(video)
     cat = category_of(video)
     day = report.get("rates", "").replace("verified, dated", "").strip()
-    ur, en = TITLE.get(cat, ("آج کے ریٹ", "Today's rates"))
-    lines = [f"{ur} - {day}" if day else ur,
-             f"{en} {day}".strip(),
-             "",
-             *[n for n in NOTE.get(cat, [])],
-             *([""] if cat in NOTE else []),
-             "پوری فہرست اور ہر شہر کا ریٹ: murgirate.pk" + (" (لنک بائیو میں)" if platform == "instagram" else ""),
-             "Full list for every city: murgirate.pk" + (" - link in bio" if platform == "instagram" else ""),
-             "",
-             f"#MurgiRates {TAGS.get(cat, '')} #Pakistan #PoultryRates".strip()]
+    part = report.get("part", "")
+    title = TITLE.get(cat, "Today's poultry rates in Pakistan")
+    head = f"{title} - {day}" if day else title
+    if part:
+        head += f" (Part {part})"
+    cities = _cities_en(report)
+    link = "Full list for every city: murgirate.pk" + (" (link in bio)" if platform == "instagram" else "")
+    lines = [head, ""]
+    if cities:
+        lines += [f"Rates for {', '.join(cities)} and more - verified rates from Poultry Hub and Pakistan Poultry Rates.", ""]
+    lines += [*NOTE.get(cat, []), *([""] if cat in NOTE else []),
+              link, "",
+              f"#MurgiRates {TAGS.get(cat, '')} #Pakistan #PoultryRates".strip()]
     mine = studio_db.hashtags(platform, "\n".join(lines), cat)
-    if mine is not None:                 # the dashboard's Keywords page decides the hashtags
+    if mine is not None:                 # the dashboard decides the hashtags
         lines[-1] = " ".join(mine)
         if not mine:
             lines = lines[:-2]
@@ -235,13 +260,17 @@ def post_instagram(video, token, ig_user):
 
 
 def yt_title(video, long_video):
-    """A short title in Urdu and English, from the video's report."""
+    """A short English title, from the video's report."""
     report = report_of(video)
     cat = category_of(video)
     day = report.get("rates", "").replace("verified, dated", "").strip()
-    ur, en = TITLE.get(cat, ("آج کے ریٹ", "Today's rates"))
-    title = f"{ur} {day} | {en} Pakistan"
-    return title if long_video else title + " #shorts"
+    part = report.get("part", "")
+    title = f"{SHORT.get(cat, 'Poultry Rate')} Today {day} | Pakistan".replace("  ", " ")
+    if part:
+        title += f" | Part {part.split(' of ')[0]}"
+    if not long_video:
+        title += " #shorts"
+    return title[:100]
 
 
 MARKERS = {"facebook": ".posted.txt", "instagram": ".posted-instagram.txt",

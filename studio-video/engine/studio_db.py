@@ -135,6 +135,11 @@ def type_allows(cat, platform):
     return False, f"{cat} videos are not ticked for {platform} on the dashboard's Video Rules page"
 
 
+def _english(word):
+    """True for a tag written in English letters (a-z, digits, _)."""
+    return all(c.isascii() for c in word)
+
+
 def _tag(word):
     word = word.strip()
     return word if word.startswith("#") else "#" + "_".join(word.split())
@@ -158,6 +163,8 @@ def hashtags(platform, text, cat=None):
     scored = []
     for kw, lang, topic in kws:
         word = kw.strip()
+        if lang == "ur" or not _english(word):
+            continue                     # titles, captions and tags are in English only
         if topic == "brand":
             score = 100
         elif word.lower().replace(" ", "").lstrip("#") in flat:
@@ -167,7 +174,8 @@ def hashtags(platform, text, cat=None):
         else:
             continue
         scored.append((-score, lang != "ur", _tag(word)))
-    own = [_tag(t) for t in (video_type(cat) or {}).get("tags") or [] if isinstance(t, str) and t.strip("# ")]
+    own = [_tag(t) for t in (video_type(cat) or {}).get("tags") or []
+           if isinstance(t, str) and t.strip("# ") and _english(t)]
     out, seen = [], set()
     for tag in own + [t for _, _, t in sorted(scored)]:
         if tag.lower() not in seen:

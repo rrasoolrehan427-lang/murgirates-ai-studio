@@ -33,6 +33,7 @@ env:
   MANDI_MIN: "3"
   CITY_MIN: "3"
   REEL_CITIES: "60"         # most cities a reel may try; it is then cut to fit the time limit on the dashboard's Platforms page
+  FARM_PARTS: "3"           # farm reels: up to this many parts (Part 1, Part 2 ...) so every city is posted
   GUARD_GAP: "70"           # number guard: rupees a rate may differ in a short list
   GUARD_PCT: "0.20"         # ... or this share of the middle rate, whichever is bigger
   GUARD_MIN_SPREAD: "30"    # number guard for long lists (see engine/guard.py)
@@ -80,7 +81,7 @@ jobs:
           make() { python run.py --require-today --skip-if-done "$@" || ok=1; }
           case "${{ steps.pick.outputs.group }}" in
             farm)
-              make --category farm --cities "$REEL_CITIES" --fit-reel --tag reel --min-rates "$FARM_MIN"
+              make --category farm --cities 0 --fit-reel --parts "$FARM_PARTS" --tag reel --min-rates "$FARM_MIN"
               make --category farm --cities 0 --tag full --min-rates "$FARM_MIN" ;;
             mandi)
               make --category mandi --cities "$REEL_CITIES" --fit-reel --tag reel --min-rates "$MANDI_MIN" ;;
@@ -102,7 +103,7 @@ jobs:
           cd studio-video
           DAY="${{ steps.pick.outputs.day }}"
           ok=0
-          for v in videos/*-"$DAY"-reel.mp4; do
+          for v in videos/*-"$DAY"-reel.mp4 videos/*-"$DAY"-reel[0-9].mp4; do
             [ -e "$v" ] || continue
             grep -q "checks: passed" "${v%.mp4}.report.txt" 2>/dev/null || { echo "skip $v: checks did not pass"; continue; }
             if [ "$FACEBOOK" != "off" ]; then python post.py --video "$v" --state "$FACEBOOK" || ok=1; fi

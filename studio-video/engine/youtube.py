@@ -14,12 +14,12 @@ API = "https://www.googleapis.com/youtube/v3"
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos"
 
 PLAYLISTS = {
-    "farm": "فارم ریٹ | Farm Rates Pakistan",
-    "mandi": "منڈی ریٹ | Mandi Rates Pakistan",
-    "meat": "چکن شاپ ریٹ | Chicken Shop Rates",
-    "live": "زندہ مرغی ریٹ | Live Chicken Rates",
-    "egg": "انڈوں کا ریٹ | Egg Rates Pakistan",
-    "supply": "سپلائی ریٹ | Supply Rates",
+    "farm": "Farm Chicken Rates Pakistan - Daily",
+    "mandi": "Mandi Chicken Rates Pakistan - Daily",
+    "meat": "Chicken Shop Rates per kg - Daily",
+    "live": "Live Chicken Rates per kg - Daily",
+    "egg": "Egg Rates per Dozen Pakistan - Daily",
+    "supply": "Poultry Supply Rates - Daily",
 }
 
 
@@ -83,12 +83,27 @@ def _playlist(token, category):
     return made["id"]
 
 
+def _tag_list(tags):
+    """YouTube's own tag field: words without #, at most 500 characters in total."""
+    out, used = [], 0
+    for t in tags:
+        t = t.lstrip("#").replace("_", " ").strip()
+        if not t or t.lower() in (o.lower() for o in out):
+            continue
+        cost = len(t) + (2 if " " in t else 0) + 1
+        if used + cost > 480:
+            break
+        out.append(t)
+        used += cost
+    return out
+
+
 def upload(video_path, title, description, tags, category, long_video, privacy="public"):
     """Returns (video_id, url). long_video=True also puts it in the category's playlist."""
     token = _access_token()
     meta = {"snippet": {"title": title[:100], "description": description[:4900],
-                        "tags": [t.lstrip("#") for t in tags][:20], "categoryId": "22",
-                        "defaultLanguage": "ur", "defaultAudioLanguage": "ur"},
+                        "tags": _tag_list(tags), "categoryId": "22",
+                        "defaultLanguage": "en", "defaultAudioLanguage": "ur"},
             "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}}
     size = os.path.getsize(video_path)
     start = _call("POST", f"{UPLOAD}?uploadType=resumable&part=snippet,status", body=meta, token=token,

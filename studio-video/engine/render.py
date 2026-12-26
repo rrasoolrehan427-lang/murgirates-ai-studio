@@ -163,6 +163,11 @@ def render(category, cat_cfg, timed, duration, entries, voice_wav, out_path, wor
         if img.shape[0] > maxh:
             img = cv2.resize(img, (int(img.shape[1] * maxh / img.shape[0]), maxh), interpolation=cv2.INTER_AREA)
         imgs.append(img)
+    if cat_cfg.get("part"):
+        # "PART 1 OF 2" in the top right corner, drawn once on the background
+        part = _pill(cat_cfg["part"], 38, (255, 255, 255), (20, 110, 30))
+        px, py = W - 28 - part.shape[1], 40
+        _over(base[py:py + part.shape[0], px:px + part.shape[1]], part)
     TK_T = [l["start"] for l in timed]
     if sample:
         tag = _pill("SAMPLE RATES - TEST VIDEO", 32, (255, 255, 255), (30, 38, 215))

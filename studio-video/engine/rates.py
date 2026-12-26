@@ -37,6 +37,20 @@ HELD: list = []
 GUARD_RANGE = None
 
 
+EGGS_DOZENS_PER_CRATE = 30     # one peti of eggs = 30 dozen = 360 eggs
+EGG_CRATE_FROM = 1500          # an egg price this high can only be for a whole peti
+EGG_FROM_CRATE = []            # cities whose egg price was a peti price, divided by 30
+
+
+def _is_crate(value, unit):
+    u = (unit or "").lower()
+    if any(w in u for w in ("peti", "pety", "crate", "پیٹی", "پیٹي", "carton")):
+        return True
+    if any(w in u for w in ("dozen", "darjan", "درجن")):
+        return False
+    return value >= EGG_CRATE_FROM
+
+
 def fetch(category: str, limit: int, can_speak=None):
     """Returns (rates, date_str, is_sample). When can_speak is given, a city it rejects is
     left out (and noted in SKIPPED) instead of being read out in English letters.
@@ -44,6 +58,7 @@ def fetch(category: str, limit: int, can_speak=None):
     many of today's rates passed all checks, even those beyond the limit."""
     global USABLE_TOTAL, GUARD_RANGE, OTHER_SOURCES
     OTHER_SOURCES = 0
+    EGG_FROM_CRATE.clear()
     SKIPPED.clear()
     HELD.clear()
     GUARD_RANGE = None
@@ -88,7 +103,14 @@ def fetch(category: str, limit: int, can_speak=None):
         nm = city.strip()
         if not is_urdu(nm):
             nm = nm.title()
-        usable.append(Rate(nm, int(round(float(value))), unit or "kg"))
+        val = float(value)
+        if category == "egg" and _is_crate(val, unit):
+            # Poultry Hub and Pakistan Poultry Rates give eggs per peti (crate) = 30 dozen
+            # = 360 eggs. The video speaks the price of one dozen, so divide by 30.
+            val = val / EGGS_DOZENS_PER_CRATE
+            EGG_FROM_CRATE.append(nm)
+            unit = "dozen"
+        usable.append(Rate(nm, int(round(val)), unit or "kg"))
     kept, held, GUARD_RANGE = guard.split(usable)
     HELD.extend(held)
     USABLE_TOTAL = len(kept)
