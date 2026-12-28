@@ -1,0 +1,12 @@
+MurgiRates video report
+video: videos/farm-2026-12-28-reel2.mp4
+category: farm
+part: 2 of 2
+rates: verified, dated 2026-12-28
+sources: only poultryhub, ppr (18 rates from other sources left out)
+made: 2026-12-28 20:14 (Pakistan time)
+in the video (1): لاہور 350
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (4): ساہیوال و چیچہ وطنی, لوئر دیر, گپرو, مول شریف
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed

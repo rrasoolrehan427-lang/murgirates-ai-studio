@@ -1,0 +1,12 @@
+MurgiRates video report
+video: videos/farm-2026-12-28-reel.mp4
+category: farm
+part: 1 of 2
+rates: verified, dated 2026-12-28
+sources: only poultryhub, ppr (18 rates from other sources left out)
+made: 2026-12-28 20:14 (Pakistan time)
+in the video (36): اٹک 325, بٹگرام 373, بورے والا / وہاڑی 325, بونیر سوات 360, تراپ 325, تلہ گنگ 340, جنڈ 325, چشتیاں 325, چکوال 335, چنیوٹ 335, حاصلپور 325, ڈگری 373, راولپنڈی 340, سرگودھا 330, سیالکوٹ 315, عارف والا 325, فتح جنگ 325, فورٹ عباس 325, فیصل آباد 335, کنڑی 372, کہوٹہ 360, گوجرانوالہ 325, مانسہرہ 370, مردان 350, ملتان 315, میانوالی 330, نارووال 315, ہارون آباد 325, پشاور 405, جنڈو 373, سمارو 372, سوات 415, سیالکوٹ نارووال 315, گڈو 380, گھارو 377, گھوٹکی 348
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (4): ساہیوال و چیچہ وطنی, لوئر دیر, گپرو, مول شریف
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
