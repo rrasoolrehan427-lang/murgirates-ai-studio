@@ -1,0 +1,11 @@
+MurgiRates video report
+video: videos/farm-2027-01-01-reel.mp4
+category: farm
+rates: verified, dated 2027-01-01
+sources: only poultryhub, ppr (12 rates from other sources left out)
+made: 2027-01-01 20:14 (Pakistan time)
+in the video (30): بٹگرام 363, بونیر سوات 400, حیدرآباد 382, رحیم یار خان 340, سجاول 384, سرگودھا 320, سیالکوٹ 345, کراچی 386, گھوٹکی 362, گولارچی 383, مانسہرہ 360, ملتان 330, مہراب پور 400, نارووال 345, نوشہرو فیروز 400, ہالانی 400, وندر 386, بدین 381, ٹنڈو اللہیار 380, ٹنڈو محمد خان 380, جنڈو 379, ڈگری 379, سانگھڑ 380, سمارو 378, سیالکوٹ نارووال 345, کنڑی 378, گڈو 386, گھارو 383, میرپورخاص 380, نواب شاہ 380
+left out, not readable as Urdu (0): none
+left out, not confirmed as real places (4): ساہیوال و چیچہ وطنی, شاہ پور چاکر, گپرو, مول شریف
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
