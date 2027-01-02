@@ -21,6 +21,11 @@ on:
         type: choice
         options: ["no", "yes"]
         default: "no"
+      tiktok:
+        description: "TikTok: no = don't post, yes = post it (private until TikTok reviews the app)"
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
 
 permissions:
   contents: write
@@ -62,6 +67,14 @@ jobs:
         run: |
           cd studio-video
           python post.py --video "${{ steps.make.outputs.video }}" --platform instagram
+      - name: Post to TikTok
+        if: inputs.tiktok == 'yes' && steps.make.outputs.video != ''
+        env:
+          TIKTOK_KEY: ${{ secrets.TIKTOK_KEY }}
+          STUDIO_DB_URL: ${{ secrets.STUDIO_DB_URL }}
+        run: |
+          cd studio-video
+          python post.py --video "${{ steps.make.outputs.video }}" --platform tiktok
       - name: Save the video for download
         uses: actions/upload-artifact@v4
         with:

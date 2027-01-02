@@ -99,6 +99,7 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
+          TIKTOK_KEY: ${{ secrets.TIKTOK_KEY }}
         run: |
           cd studio-video
           DAY="${{ steps.pick.outputs.day }}"
@@ -109,6 +110,7 @@ jobs:
             if [ "$FACEBOOK" != "off" ]; then python post.py --video "$v" --state "$FACEBOOK" || ok=1; fi
             if [ "$INSTAGRAM" = "on" ]; then python post.py --video "$v" --platform instagram || ok=1; fi
             if [ "$YOUTUBE" = "on" ]; then python post.py --video "$v" --platform youtube_shorts || ok=1; fi
+            if [ -n "$TIKTOK_KEY" ]; then python post.py --video "$v" --platform tiktok || ok=1; fi
           done
           for v in videos/*-"$DAY"-full.mp4; do
             [ -e "$v" ] || continue

@@ -17,6 +17,7 @@ export const TYPE_PLATFORMS = [
   { platform: "instagram", label: "Instagram" },
   { platform: "youtube_shorts", label: "YouTube Shorts" },
   { platform: "youtube", label: "YouTube (long video)" },
+  { platform: "tiktok", label: "TikTok" },
 ] as const;
 
 export type TypePlatform = (typeof TYPE_PLATFORMS)[number]["platform"];
@@ -31,7 +32,7 @@ export const MAX_TAG_LENGTH = 50;
 
 // A type that was never saved goes everywhere and has no tags of its own (how it worked before).
 export function defaultRule(): TypeRule {
-  return { facebook: true, instagram: true, youtube_shorts: true, youtube: true, tags: [] };
+  return { facebook: true, instagram: true, youtube_shorts: true, youtube: true, tiktok: true, tags: [] };
 }
 
 // Turns a saved value (any shape) into a full rule for every video type.

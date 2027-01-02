@@ -159,7 +159,7 @@ def caption(video, platform="facebook"):
     if part:
         head += f" (Part {part})"
     cities = _cities_en(report)
-    link = "Full list for every city: murgirate.pk" + (" (link in bio)" if platform == "instagram" else "")
+    link = "Full list for every city: murgirate.pk" + (" (link in bio)" if platform in ("instagram", "tiktok") else "")
     lines = [head, ""]
     if cities:
         lines += [f"Rates for {', '.join(cities)} and more - verified rates from Poultry Hub and Pakistan Poultry Rates.", ""]
@@ -274,14 +274,15 @@ def yt_title(video, long_video):
 
 
 MARKERS = {"facebook": ".posted.txt", "instagram": ".posted-instagram.txt",
-           "youtube_shorts": ".posted-youtube.txt", "youtube": ".posted-youtube.txt"}
+           "youtube_shorts": ".posted-youtube.txt", "youtube": ".posted-youtube.txt",
+           "tiktok": ".posted-tiktok.txt"}
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--video", required=True)
     p.add_argument("--platform", default="facebook",
-                   choices=["facebook", "instagram", "youtube_shorts", "youtube"])
+                   choices=["facebook", "instagram", "youtube_shorts", "youtube", "tiktok"])
     p.add_argument("--state", default="DRAFT", choices=["DRAFT", "PUBLISHED"],
                    help="Facebook only; Instagram has no drafts, so it always publishes")
     args = p.parse_args()
@@ -291,6 +292,10 @@ def main():
     if is_yt:
         token, target = ("yes" if youtube.available() else ""), "channel"
         missing = [] if token else ["YOUTUBE_KEY"]
+    elif name == "tiktok":
+        from engine import tiktok
+        token, target = ("yes" if tiktok.available() else ""), "account"
+        missing = [] if token else ["TIKTOK_KEY"]
     else:
         token = os.environ.get("FB_PAGE_TOKEN", "").strip()
         target = os.environ.get("FB_PAGE_ID" if name == "facebook" else "IG_USER_ID", "").strip()
@@ -313,7 +318,7 @@ def main():
         say(f"{name}: this is a SAMPLE video - sample numbers are never posted")
         return 0
     secs = duration_of(args.video)
-    longest = {"facebook": 90, "instagram": 90, "youtube_shorts": 180}.get(name)
+    longest = {"facebook": 90, "instagram": 90, "youtube_shorts": 180, "tiktok": 600}.get(name)
     if secs < 3 or (longest and secs > longest):
         say(f"{name}: video is {secs:.0f}s; {name} allows 3-{longest}s - not posting this one")
         return 0
@@ -336,6 +341,10 @@ def main():
             url = f"https://www.facebook.com/reel/{vid}"
         elif name == "instagram":
             vid, how = post_instagram(args.video, token, target)
+            url = None
+        elif name == "tiktok":
+            vid, how = tiktok.post(args.video, caption(args.video, "tiktok"),
+                                   os.environ.get("TIKTOK_PRIVACY", "PUBLIC_TO_EVERYONE"))
             url = None
         else:
             text = caption(args.video, name)

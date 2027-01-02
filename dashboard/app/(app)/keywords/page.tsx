@@ -5,7 +5,7 @@ import { LANGUAGE_LABEL, toHashtag } from "@/lib/custom-math";
 
 export const dynamic = "force-dynamic";
 
-const POSTING_WORKS = new Set(["facebook", "instagram", "youtube_shorts", "youtube"]);
+const POSTING_WORKS = new Set(["facebook", "instagram", "youtube_shorts", "youtube", "tiktok"]);
 
 const input =
   "rounded-lg border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200";
@@ -79,8 +79,8 @@ export default async function KeywordsPage({ searchParams }: PageProps<"/keyword
         <div className="max-w-3xl space-y-6">
           <Card title="Platforms">
             <p className="mb-3 text-sm text-zinc-600">
-              Posting works for Facebook, Instagram, YouTube Shorts and YouTube long videos. TikTok
-              and X are not built yet. Instagram allows only 5 hashtags on a reel, so the studio never
+              Posting works for Facebook, Instagram, YouTube Shorts, YouTube long videos and TikTok
+              (TikTok posts stay private until TikTok reviews the app). X is not built yet. Instagram allows only 5 hashtags on a reel, so the studio never
               puts more there. Which video types go to which platform is chosen on the Video Rules page.
             </p>
             <div className="space-y-3">
