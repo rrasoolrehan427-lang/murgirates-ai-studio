@@ -1,0 +1,11 @@
+MurgiRates video report
+video: videos/farm-2027-01-02-full.mp4
+category: farm
+rates: verified, dated 2027-01-02
+sources: only poultryhub, ppr (41 rates from other sources left out)
+made: 2027-01-02 20:15 (Pakistan time)
+in the video (31): بونیر سوات 355, چکوال 330, سجاول 396, سیالکوٹ 335, کہوٹہ 355, گھوٹکی 359, مانسہرہ 360, ملتان 325, مہراب پور 400, مورو 400, نارووال 335, نوشہرو فیروز 400, ہالانی 400, تونسہ شریف 322, جنڈو 393, ڈگری 393, ڈیرہ غازی خان 320, راجن پور 345, راولپنڈی 335, ژوب 390, سانگھڑ 394, سبی 440, سیالکوٹ نارووال 335, کراچی 400, کنڑی 392, کوٹ ادو 320, گڈو 400, گھارو 397, لورالائی 425, مظفرگڑھ 318, وندر 400
+left out, not readable as Urdu (1): Kri
+left out, not confirmed as real places (4): ساہیوال و چیچہ وطنی, لوئر دیر, شاہ پور چاکر, مول شریف
+to approve a name you know is right: edit studio-video/names/approved.txt on GitHub and add it on a new line
+checks: passed
